@@ -70,19 +70,20 @@ shell (`.envrc` loads `.env` and `.env.local`, then `use flake`).
 
 ## Commands
 
-| Task                     | Command                                            |
-| ------------------------ | -------------------------------------------------- |
-| Install                  | `bun install`                                      |
-| Dev server               | `bun run dev`                                      |
-| Production build         | `bun run build`                                    |
-| Run production server    | `bun run start` (`PORT` / `HOST`)                  |
-| Preview production build | `bun run serve`                                    |
-| Tests                    | `bun test`                                         |
-| Type check               | `bun check`                                        |
-| Lint                     | `bun lint`                                         |
-| Format                   | `bun fmt` (`bun fmt --check` in CI)                |
-| Browser audit            | `bun run audit` (`audit:a11y`, `audit:lighthouse`) |
-| Deploy to Cloudflare     | `bun run deploy` (`cf deploy --prebuilt`)          |
+| Task                        | Command                                            |
+| --------------------------- | -------------------------------------------------- |
+| Install                     | `bun install`                                      |
+| Dev server                  | `bun run dev`                                      |
+| Production build            | `bun run build`                                    |
+| Run production server       | `bun run start` (`PORT` / `HOST`)                  |
+| Preview production build    | `bun run serve`                                    |
+| Tests                       | `bun test`                                         |
+| Type check                  | `bun check`                                        |
+| Lint                        | `bun lint`                                         |
+| Format                      | `bun fmt` (`bun fmt --check` in CI)                |
+| Browser audit               | `bun run audit` (`audit:a11y`, `audit:lighthouse`) |
+| Bundle budget + secret scan | `bun run budget` (after build)                     |
+| Deploy to Cloudflare        | `bun run deploy` (`cf deploy --prebuilt`)          |
 
 No `typescript`, `tsc`, `oxlint`, `eslint`, `eslint-plugin-solid`, `prettier`,
 `oxfmt`, `vitest`, or `jest` dependency exists; `bunfig.toml` owns formatter,
@@ -228,19 +229,32 @@ footer rail. Motion (the dial spin and control transitions) is disabled under
 
 ## Testing and audits
 
-- `bun test` runs 17 tests across 3 files with `bun:test` in jsdom (no
+- `bun test` runs 45 tests across 8 files with `bun:test` in jsdom (no
   Vitest/Jest/TypeScript/ESLint/Prettier packages): the Counter component with
-  Solid diagnostics rerun budgets, the session boundary suite against the real
-  `@solidjs/web` request/response runtime (cookie attributes, round-trip,
-  tamper/expiry, rotation, clearing, missing-secret failure, outside-scope
-  errors), and the template installer's validation/copy/env tests.
-  `test-preload.ts` compiles Solid TSX through `@solidjs/compiler` and maps
-  `virtual:solid-env/server` to a live `process.env` proxy.
+  Solid diagnostics rerun budgets; the single-flight contract suite
+  (`src/lib/flight.test.ts` — report encoding, 4KB cap, malformed headers,
+  scoped skip/recipes, per-client gate); the session boundary suite against the
+  real `@solidjs/web` request/response runtime (including an independent
+  `node:crypto` HMAC verification of the cookie bytes); the `/api/users`
+  handler contract; the valibot rename schema; the in-memory store contract;
+  the env schema; and the template installer's validation/copy/env tests.
+  `test-preload.ts` compiles Solid TSX through `@solidjs/compiler`, maps
+  `virtual:solid-env/server` to a live `process.env` proxy, and stubs the
+  `server-only` marker for server-side tests.
 - `bun run audit` builds and runs `scripts/audit.mjs`: axe-core via Playwright
   against the built server behind a Bun compression proxy on every route
-  (`/`, `/users`, `/users/1`, `/users/2`, `/users/3`) plus interactive states
-  (sign-in/sign-out, signed-in rename, `/nope` 404, `/api/users` JSON check)
+  (`/`, `/users`, `/users/1`, `/users/2`, `/users/3`) and every interactive
+  state (sign-in/sign-out, signed-in rename, `/nope` 404, `/api/users` JSON
+  check, `/install.ts`), a 375px mobile pass with touch/target-size rules,
+  keyboard-only focus traversal, no-JS SSR rendering, internal link +
+  `/robots.txt` checks, security-header checks on HTML/API/install responses,
   and Lighthouse budgets.
+- `bun run budget` reads `dist/client` and fails on client JS/CSS/asset budget
+  overruns and on any `SESSION_SECRET` value or `virtual:solid-env/server`
+  reference leaking into the client bundle.
+- `src/middleware.ts` adds baseline security headers (CSP, HSTS,
+  `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`,
+  `Permissions-Policy`, COOP) to every response; the audit pins them.
 - **Lighthouse budgets**: accessibility, best-practices, and SEO must be 1.0
   (100); mobile performance floor is 0.75 (`AUDIT_PERF_MIN`) with LCP ≤ 2.5s,
   TBT ≤ 1.5s, CLS ≤ 0.01; desktop runs `/` by default with performance ≥ 0.95,
@@ -250,7 +264,20 @@ footer rail. Motion (the dial spin and control transitions) is disabled under
 - `docs/testing.md` is the full guide: TDD loop, test recipes, audit tunables,
   and performance rules. `docs/boundaries.md` is the boundary contract
   playbook. `AGENTS.md` is the agent memo.
-- Reports land in gitignored `audit-results/{a11y,lighthouse}.json`.
+- Reports land in gitignored `audit-results/{a11y,lighthouse,budget}.json`. CI runs tests, check, lint, fmt, build, the browser audit, and the budget on every PR (`.github/workflows/ci.yml`).
+
+### Agent skills
+
+`.agents/skills/` ships the template's project-local skill library (65 skills,
+discovered automatically by OpenCode and other agents): design, design-system,
+design-review, animation, animation-review, accessibility, performance, SEO,
+security, forms, data, testing, solid, bun, quality-gate, deploy, copy,
+research, browser tooling, and more. It was assembled from the global skill
+collection and the website environments, renamed to plain descriptive IDs, and
+adapted to this template. See `.agents/skills/README.md` for the task index,
+rename map, and what was intentionally left out. Skills are excluded from
+`bun fmt`/`bun lint` via `bunfig.toml`; the installer copies them into every
+generated project.
 
 ### Framework docs to read before UI or reactive work
 

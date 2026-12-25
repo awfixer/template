@@ -107,29 +107,47 @@ export function flightReporter(queryClient: QueryClient) {
  * instances to re-execute. Without declared keys there is no plan — the
  * declaration is what licenses skipping — and collection stays full.
  */
+function parseFlightReport(raw: string): FlightReport | undefined {
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    // The header is client-controlled: a non-object (e.g. `null`) or an
+    // object without both array fields is no report, not a crash.
+    if (!parsed || typeof parsed !== 'object') return undefined;
+    const candidate = parsed as Partial<FlightReport>;
+    if (!Array.isArray(candidate.i) || !Array.isArray(candidate.r)) {
+      return undefined;
+    }
+    return {
+      i: candidate.i.filter((hash): hash is string => typeof hash === 'string'),
+      r: candidate.r.filter(Array.isArray) as Array<[QueryKey, FlightRecipe]>,
+    };
+  } catch {
+    // a malformed report is no report
+  }
+  return undefined;
+}
+
 export function planFlightCollection(
   request: Request,
   revalidateKeys: Array<string> | undefined,
 ) {
-  let report: FlightReport | undefined;
-  try {
-    const raw = request.headers.get(FLIGHT_REPORT_HEADER);
-    if (raw) report = JSON.parse(raw) as FlightReport;
-  } catch {
-    // a malformed report is no report
-  }
+  const raw = request.headers.get(FLIGHT_REPORT_HEADER);
+  const report = raw ? parseFlightReport(raw) : undefined;
+  // Empty declarations are no declaration: without keys there is no plan.
+  const declaredKeys =
+    revalidateKeys && revalidateKeys.length > 0 ? revalidateKeys : undefined;
   const declared = (key: QueryKey) =>
-    revalidateKeys?.includes(String(key[0])) ?? false;
+    declaredKeys?.includes(String(key[0])) ?? false;
   return {
     /** Skip fetching what the client holds — unless the mutation declared it. */
     skip: (key: QueryKey) =>
-      revalidateKeys !== undefined &&
+      declaredKeys !== undefined &&
       report !== undefined &&
       report.i.includes(hashKey(key)) &&
       !declared(key),
     /** Declared, active on the client, shaped like a recipe. */
     recipes:
-      revalidateKeys && report
+      declaredKeys && report
         ? report.r.filter(
             ([key, recipe]) =>
               declared(key) &&

@@ -184,4 +184,41 @@ describe('session helper (real request/response cycle)', () => {
     const { getSession } = await loadSession('secret-one');
     await expect(getSession()).rejects.toThrow(/no request event/);
   });
+
+  // Boundary pin: the cookie bytes are checked with an INDEPENDENT
+  // implementation (node:crypto), not the production signing helper. If the
+  // cookie format, HMAC algorithm, or payload contract drifts, this fails even
+  // when the production helper still agrees with itself.
+  it('cookie signature and payload match the documented independent HMAC format', async () => {
+    const { createHmac } = await import('node:crypto');
+    const secret = 'independent-secret-0123456789abcdef';
+    const session = await loadSession(secret);
+    const { response } = await runRequest(
+      new Request('http://localhost/login'),
+      () => session.setSession({ userId: 'user_1' }),
+    );
+    const [setCookie] = response.headers.getSetCookie();
+    expect(setCookie).toBeDefined();
+    const pair = setCookie.split(';')[0];
+    expect(pair.startsWith('session=')).toBe(true);
+    const signed = pair.slice('session='.length);
+    const dot = signed.lastIndexOf('.');
+    expect(dot).toBeGreaterThan(0);
+    const value = signed.slice(0, dot);
+    const signature = signed.slice(dot + 1);
+
+    const expectedSignature = createHmac('sha256', secret)
+      .update(value)
+      .digest('base64')
+      .replace(/=+$/, '');
+    expect(signature).toBe(expectedSignature);
+
+    const payload = JSON.parse(Buffer.from(value, 'base64').toString('utf8'));
+    expect(payload.data).toEqual({ userId: 'user_1' });
+    expect(typeof payload.exp).toBe('number');
+    expect(payload.exp).toBeGreaterThan(Math.floor(Date.now() / 1000));
+    expect(payload.exp).toBeLessThanOrEqual(
+      Math.floor(Date.now() / 1000) + 60 * 60 * 24 * 7 + 5,
+    );
+  });
 });

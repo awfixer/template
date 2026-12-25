@@ -32,6 +32,11 @@ plugin({
     build.onResolve({ filter: /^virtual:solid-env\/server$/ }, () => ({
       path: join(root, 'test-env-server-stub.ts'),
     }));
+    // `server-only` is resolved by the Solid Vite plugin in app builds; in
+    // Bun tests it is a no-op marker (tests run server-side).
+    build.onResolve({ filter: /^server-only$/ }, () => ({
+      path: join(root, 'test-server-only-stub.ts'),
+    }));
 
     build.onLoad({ filter: /\/src\/.*\.tsx$/ }, ({ path }) => {
       const source = readFileSync(path, 'utf8');

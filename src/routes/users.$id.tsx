@@ -56,7 +56,13 @@ function UserPage() {
           }}
         >
           <label for="user-name">Name</label>{' '}
-          <input id="user-name" name="name" value={user.data.name} required />{' '}
+          <input
+            id="user-name"
+            name="name"
+            value={user.data.name}
+            required
+            maxlength="80"
+          />{' '}
           <button type="submit" disabled={rename.isPending}>
             Rename
           </button>

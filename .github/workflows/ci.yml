@@ -102,5 +102,47 @@ jobs:
           SESSION_SECRET: ci-only-session-secret-0123456789abcdef0123456789
         run: bun run build
 
-      # Browser audits need Chromium and are run locally (or in a job that
-      # installs one): `bun run audit` / `bun run audit:a11y`.
+  # The authoritative quality gate: axe on every route + interactive state,
+  # mobile/reflow, keyboard focus, no-JS, links/robots, security headers, and
+  # Lighthouse budgets. Runs against the built Node server with system Chrome.
+  audit:
+    needs: format
+    if: ${{ !cancelled() && needs.format.result != 'failure' && needs.format.result != 'cancelled' && needs.format.outputs.pushed != 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      SESSION_SECRET: ci-only-session-secret-0123456789abcdef0123456789
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref || github.ref }}
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.5.0'
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Install Chrome
+        id: setup-chrome
+        uses: browser-actions/setup-chrome@v1
+
+      - name: Build
+        run: bun run build
+
+      - name: Browser audit (axe + Lighthouse)
+        env:
+          CHROME_PATH: ${{ steps.setup-chrome.outputs.chrome-path }}
+        run: bun scripts/audit.mjs
+
+      - name: Bundle budget + secret scan
+        run: bun scripts/budget.mjs
+
+      - name: Upload audit reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: audit-results
+          path: audit-results/
+          if-no-files-found: ignore

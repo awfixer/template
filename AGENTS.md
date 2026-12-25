@@ -12,19 +12,20 @@ in the same change that makes it stale.
 This project runs, builds, tests, type-checks, lints, and formats with Bun. Do
 not introduce Node-only workflows or separate tooling binaries.
 
-| Task                     | Command                                            |
-| ------------------------ | -------------------------------------------------- |
-| Install                  | `bun install`                                      |
-| Dev server               | `bun run dev`                                      |
-| Production build         | `bun run build`                                    |
-| Start production server  | `bun run start`                                    |
-| Preview production build | `bun run serve`                                    |
-| Tests                    | `bun test`                                         |
-| Browser audit            | `bun run audit` (`audit:a11y`, `audit:lighthouse`) |
-| Deploy to Cloudflare     | `bun run deploy` (`cf deploy --prebuilt`)          |
-| Type check               | `bun check`                                        |
-| Lint                     | `bun lint`                                         |
-| Format                   | `bun fmt` (`bun fmt --check` in CI)                |
+| Task                        | Command                                            |
+| --------------------------- | -------------------------------------------------- |
+| Install                     | `bun install`                                      |
+| Dev server                  | `bun run dev`                                      |
+| Production build            | `bun run build`                                    |
+| Start production server     | `bun run start`                                    |
+| Preview production build    | `bun run serve`                                    |
+| Tests                       | `bun test`                                         |
+| Browser audit               | `bun run audit` (`audit:a11y`, `audit:lighthouse`) |
+| Bundle budget + secret scan | `bun run budget` (after build)                     |
+| Deploy to Cloudflare        | `bun run deploy` (`cf deploy --prebuilt`)          |
+| Type check                  | `bun check`                                        |
+| Lint                        | `bun lint`                                         |
+| Format                      | `bun fmt` (`bun fmt --check` in CI)                |
 
 There is no `typescript`, `tsc`, `oxlint`, `eslint`, `eslint-plugin-solid`,
 `prettier`, `oxfmt`, `vitest`, or `jest` dependency. Do not add any of them,
@@ -241,12 +242,28 @@ deploy` = build + `bunx --bun cf deploy --prebuilt --secrets-file
 - **Testing & audit gear**: `src/test/a11y.ts` is the component-level axe gate
   (`expectNoAxeViolations`, `axe-core` in jsdom). `scripts/audit.mjs` +
   `scripts/audit/{chrome,routes,server,axe,lighthouse}.mjs` are the browser
-  audit: axe on every route, interactive states (sign-in/sign-out, signed-in
-  rename, 404), API and `/install.ts` checks, plus Lighthouse budgets; routes
-  live in `scripts/audit/routes.mjs`; the local Bun compression proxy fronts
-  the built `dist/server/node.js` server spawned with Bun. Reports land in
-  gitignored `audit-results/`. `docs/testing.md` is the expanded manual;
-  `docs/boundaries.md` is the boundary playbook.
+  audit: axe on every route and interactive state (sign-in/sign-out, signed-in
+  rename, 404), a 375px mobile pass (touch target size, overflow), keyboard
+  focus traversal, no-JS SSR content, internal links + `/robots.txt`, security
+  headers, API and `/install.ts` checks, plus Lighthouse budgets; routes live in
+  `scripts/audit/routes.mjs`; the local Bun compression proxy fronts the built
+  `dist/server/node.js` server spawned with Bun. `scripts/budget.mjs` enforces
+  client asset budgets and scans the client bundle for `SESSION_SECRET` /
+  `virtual:solid-env/server` leaks. `src/middleware.ts` adds baseline security
+  headers (CSP, HSTS, nosniff, frame-deny, referrer/permissions policy, COOP)
+  to every response. Reports land in gitignored
+  `audit-results/{a11y,lighthouse,budget}.json`. CI runs the full battery
+  including the browser audit and budget. `docs/testing.md` is the expanded
+  manual; `docs/boundaries.md` is the boundary playbook.
+- **Agent skills**: `.agents/skills/` (65 skills, discovered by OpenCode and
+  other agents; excluded from fmt/lint in `bunfig.toml`, copied by the
+  installer) carries the website-quality playbook: `quality-gate`, `testing`,
+  `accessibility`, `performance`, `seo`, `security`, `forms`, `data`, `solid`,
+  `bun`, `deploy`, `design*`, `animation*`, `landing-page`, `restraint`,
+  `interface-feel`, etc. See `.agents/skills/README.md` for the task index and
+  rename map. Use the matching skill before designing, auditing, or extending a
+  capability; keep cross-skill references and the README map current when
+  editing them.
 - **Nix dev shell**: `flake.nix` provides Bun, Chromium, NixOS-patched
   Playwright browsers, `playwright-mcp`, and audit helpers, exports
   `PLAYWRIGHT_BROWSERS_PATH`/`CHROME_PATH`, and targets `x86_64-linux` +
@@ -409,14 +426,22 @@ that matter:
   `node_modules/solid-js/skills/reactivity-diagnostics/SKILL.md` and fix the
   cause; never suppress it (`untrack`, swallowing `NotReadyError`, etc.) to
   quiet a warning.
-- Current coverage: `src/components/Counter.test.tsx` pins the click update
-  and diagnostics rerun budget; `src/server/session.test.ts` pins cookie
-  attributes, round-trip reads, tamper/expiry rejection, rotation, clearing,
-  missing-secret failure, and outside-request-scope errors against the real
-  server runtime; `scripts/install.test.ts` pins installer name validation,
-  argument parsing, copy exclusions, metadata/env rewriting, and target
-  availability. Add focused tests for new route loaders, server functions,
-  API routes, or boundary contracts.
+- Current coverage (45 tests, 8 files): `Counter.test.tsx` (click update +
+  diagnostics rerun budget); `session.test.ts` (cookie attributes, round-trip,
+  tamper/expiry rejection with fake timers, rotation, clearing, missing-secret
+  failure, outside-scope errors, plus an independent `node:crypto` HMAC check
+  of the cookie bytes/payload); `src/lib/flight.test.ts` (report encoding,
+  ASCII escaping, 4KB whole-report drop, malformed/non-object report
+  hardening, empty-declaration handling, scoped skip/recipes, recipe shape
+  filtering, `serverQueryFn`, per-client gate isolation); `src/api/users.test.ts`
+  (JSON shape/content type/fresh copies); `src/lib/validation.test.ts` (rename
+  schema trim/bounds/non-Latin); `src/server/db.test.ts` (store contract);
+  `env.test.ts` (SESSION_SECRET bounds, app-name default); `scripts/install.test.ts`
+  (installer helpers). Server functions that use `GET(...)`/`'use server'`
+  require the Solid compiler transform, so direct Bun imports cannot exercise
+  them — their authorization paths are covered by the browser audit, and new
+  pure logic should be extracted into plain modules with tests. Add focused
+  tests for new loaders, API routes, or boundary contracts.
 - Work test-first: reproduce every bug with a failing test before fixing it
   (the test stays as the regression guard); add the test for a new behavior
   in the same change; keep tests unchanged under refactors. Extend the closest
@@ -426,16 +451,21 @@ that matter:
   handlers, signed sessions) need contract tests computed with an independent
   implementation, never the production helper — see `docs/boundaries.md`.
 - Full browser audits are executable specs: `bun run audit` builds and runs
-  `scripts/audit.mjs` (axe on every route + interactive states + Lighthouse
-  budgets). `bun run audit:a11y` / `bun run audit:lighthouse` run one half;
+  `scripts/audit.mjs` (axe on every route + interactive states, mobile pass,
+  keyboard focus, no-JS, links/robots, security headers, Lighthouse budgets).
+  `bun run audit:a11y` / `bun run audit:lighthouse` run one half;
   `AUDIT_URL`, `AUDIT_ROUTES`, `AUDIT_PORT`, `AUDIT_DESKTOP`, and threshold
   env vars are documented in `docs/testing.md`. The sweep covers `/`,
   `/users`, `/users/1`, `/users/2`, `/users/3`; interactive checks cover
   sign-in/sign-out on `/users`, signed-in rename on `/users/1`, `/nope` 404,
   `/api/users`, and the `/install.ts` installer route. Custom
-  checks fail on missing title/description, wrong `lang`, not exactly one
-  visible `h1`/`main`, images without alt, duplicate ids, runtime
-  console/page errors, and horizontal overflow. **Keep every Lighthouse
+  checks fail on missing title/description, wrong `lang`, missing responsive
+  viewport meta, not exactly one visible `h1`/`main`, images without alt,
+  duplicate ids, runtime console/page errors, horizontal overflow (desktop and
+  375px mobile), missing/invalid security headers, broken internal links or
+  `/robots.txt`, missing focus indicators or `:focus-visible`, and empty no-JS
+  SSR content. `bun run budget` (also in CI) gates client asset size and secret
+  leaks. **Keep every Lighthouse
   category at or above its budget** (a11y/best-practices/SEO = 1, mobile
   performance ≥ 0.75, desktop ≥ 0.95) and zero axe violations/check failures.
   After any UI, link, head/meta, CSS, or accessibility-sensitive change run at

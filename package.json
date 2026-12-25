@@ -16,6 +16,7 @@
     "audit": "bun run build:node && bun scripts/audit.mjs",
     "audit:a11y": "bun run build:node && bun scripts/audit.mjs --only=a11y",
     "audit:lighthouse": "bun run build:node && bun scripts/audit.mjs --only=lighthouse",
+    "budget": "bun scripts/budget.mjs",
     "deploy": "bun run build && bunx --bun cf deploy --prebuilt --secrets-file .env.production.json",
     "check": "bun check --no-script",
     "lint": "bun lint --no-script",
