@@ -182,7 +182,7 @@ of stopping at the router's `ErrorComponent`.
 
 | Route         | Source                                        | What it is                                                   |
 | ------------- | --------------------------------------------- | ------------------------------------------------------------ |
-| `/`           | `src/routes/index.tsx`                        | Typographic poster: `template`, serif caption, install link.  |
+| `/`           | `src/routes/index.tsx`                        | Typographic poster: `template`, serif caption, install link. |
 | `/users`      | `src/routes/users.tsx`                        | Session sign-in/out, user directory nav, `<Loading>` outlet. |
 | `/users/$id`  | `src/routes/users.$id.tsx`                    | User detail and the signed-in rename mutation.               |
 | anything else | `src/routes/__root.tsx` (`notFoundComponent`) | 404 boundary.                                                |
