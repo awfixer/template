@@ -19,17 +19,20 @@ routes keep working. Same template, one boolean.
 Run the installer from any directory (no checkout required):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/awfixer/template/master/scripts/install.ts | bun run -
+curl -fsSL https://template.acw.rest/install.ts | bun run -
 ```
 
-It prompts for a project name, copies the template to `./<name>` (renaming the
-package, titles, and env defaults), writes `.env` with a generated
-`SESSION_SECRET`, then offers to run `bun install` and create the initial git
-commit. Non-interactive options: `--name <name>`, `--dir <path>`, `--yes`,
-`--skip-install`, `--skip-git`, `--source <dir>`, and `--help`. From a
-checkout, run `bun scripts/install.ts`. The installer excludes local junk
-(`.git`, `node_modules`, `dist`, `.env*` except `.env.example`, audit
-results) and removes itself from the generated project.
+The template site is deployed as a Cloudflare Worker at
+[template.acw.rest](https://template.acw.rest/), and its installer script is
+served at [`/install.ts`](https://template.acw.rest/install.ts). It prompts
+for a project name, copies the template to `./<name>` (renaming the package,
+titles, env defaults, and Cloudflare Worker name), writes `.env` with a
+generated `SESSION_SECRET`, then offers to run `bun install` and create the
+initial git commit. Non-interactive options: `--name <name>`, `--dir <path>`,
+`--yes`, `--skip-install`, `--skip-git`, `--source <dir>`, and `--help`. From
+a checkout, run `bun scripts/install.ts`. The installer excludes local junk
+(`.git`, `node_modules`, `dist`, `.cloudflare`, `.env*` except
+`.env.example`, audit results) and removes itself from the generated project.
 
 ## Stack
 
@@ -47,6 +50,9 @@ results) and removes itself from the generated project.
 - **axe-core + Playwright + Lighthouse** behind `bun run audit` against the
   system Chromium, with a local Bun compression proxy fronting the built
   server.
+- **Cloudflare Workers** deployment via `@cloudflare/vite-plugin` Build
+  Output, a typed `cloudflare.ts` Worker config, and `cf deploy --prebuilt`;
+  Custom Domains let Cloudflare manage DNS records and certificates.
 - **Nix flake + direnv** supplying Bun, Chromium, and NixOS-patched Playwright
   browsers.
 
@@ -76,6 +82,7 @@ shell (`.envrc` loads `.env` and `.env.local`, then `use flake`).
 | Lint                     | `bun lint`                                         |
 | Format                   | `bun fmt` (`bun fmt --check` in CI)                |
 | Browser audit            | `bun run audit` (`audit:a11y`, `audit:lighthouse`) |
+| Deploy to Cloudflare     | `bun run deploy` (`cf deploy --prebuilt`)          |
 
 No `typescript`, `tsc`, `oxlint`, `eslint`, `eslint-plugin-solid`, `prettier`,
 `oxfmt`, `vitest`, or `jest` dependency exists; `bunfig.toml` owns formatter,
@@ -254,10 +261,55 @@ runs `use flake`, and adds `node_modules/.bin` to `PATH`. `flake.lock` pins
 nixpkgs. Targets `x86_64-linux` and `aarch64-linux`; no Node.js toolchain is
 included — this template is Bun-only.
 
-## Deployment
+## Deployment (Cloudflare Workers + DNS)
 
-The built server entry exposes one adapter-agnostic web `Request -> Response`
-handler in two forms:
+This template is optimized for **Cloudflare Workers**. `cloudflare.ts`
+declares the Worker (`name`, `compatibilityDate`, `entrypoint: 'src/worker.ts'`,
+bindings such as `SESSION_SECRET`, and `domains`). It lives in a plain module
+because `@cloudflare/vite-plugin` cannot load `cloudflare.config.ts` under Bun
+yet; `vite.config.ts` passes it to the plugin. `bun run build` emits Cloudflare
+Build Output to `.cloudflare/output/v1` (`build:cloudflare`) alongside the Node
+build at `dist/` (`build:node`).
+
+```bash
+# One-time: authenticate the Cloudflare CLI (or set CLOUDFLARE_API_TOKEN)
+cf auth login
+
+# Production secrets (gitignored; cf uploads SESSION_SECRET from this file)
+cat > .env.production.json <<'EOF'
+{ "SESSION_SECRET": "replace-with-openssl-rand-base64-32" }
+EOF
+
+bun run deploy
+```
+
+`bun run deploy` runs the Bun build and then
+`bunx --bun cf deploy --prebuilt --secrets-file .env.production.json`. Using
+`--prebuilt` avoids `cf` delegating its build to `node`, keeping the workflow
+Bun-only; `cf` reads the Worker config recorded in Build Output and uploads
+the Worker, assets, and secrets.
+
+**Cloudflare DNS / Custom Domain:** set `domains` in `cloudflare.ts` (the
+template defaults to `['template.acw.rest']`; the installer rewrites it to
+`[]`). On deploy,
+Cloudflare attaches the Worker as a Custom Domain, creates the proxied DNS
+record in the zone, and issues the certificate automatically — do not create a
+manual CNAME for the same hostname. The zone (`acw.rest`) must be active in
+the same Cloudflare account. Use `domains: []` for no custom domain (set
+`workersDev: true` if you want a `*.workers.dev` URL). To inspect the deployed
+Worker and logs with Wrangler:
+
+```bash
+bunx wrangler tail solid-fullstack-tanstack-template
+cf dns records list --zone acw.rest --name template.acw.rest
+```
+
+The Worker serves the same app as the Node fallback: `src/middleware.ts`
+handles `/install.ts`, and `src/worker.ts` delegates everything else to
+`virtual:solid-ssr-handler` (streaming SSR, server functions, sessions, API
+routes, and static assets).
+
+The Node server remains available for local/alternative hosts:
 
 ```js
 import app, { handleRequest } from './dist/server/server.js';
@@ -266,23 +318,21 @@ const response = await handleRequest(request);
 const sameResponse = await app.fetch(request);
 ```
 
-The default `{ fetch(request) }` export follows the Fetchable convention used
-by deployment integrations. `dist/server/node.js`, emitted by
-`start: { nodeServer: true }`, is the Node HTTP-server version of the same
-contract (or run it with `bun run start`): static `dist/client` (hashed assets
-immutable), everything else through `handleRequest` with the raw Node request
-as `nativeEvent`; it also exports `listener`, `createListener`, and `serve` for
-composing with an existing server. Platform recipes (Node, Nitro, Cloudflare
-Workers, Netlify) from the Solid fullstack template apply here as well (keep
-`setup` in the `start` block; non-Node recipes drop `node`).
+`dist/server/node.js`, emitted by `start: { nodeServer: true }`, is the Node
+HTTP-server version of the same contract (run it with `bun run start`): static
+`dist/client` (hashed assets immutable), everything else through
+`handleRequest` with the raw Node request as `nativeEvent`; it also exports
+`listener`, `createListener`, and `serve` for composing with an existing
+server.
 
 ## Template notes
 
-This repo is a GitHub template: rename the package, update `env.ts` /
-`.env.example`, and start replacing example users, sessions, and routes. An
-installer/scaffolding command is intentionally not included yet. See
-`AGENTS.md` for the full working rules and `docs/` for the expanded testing
-and boundary guides.
+This repo is a GitHub template: run the installer above (or rename the
+package, update `env.ts` / `.env.example` and `cloudflare.ts`, and
+start replacing example users, sessions, and routes). The template demo is
+deployed at [template.acw.rest](https://template.acw.rest/) on Cloudflare
+Workers with Cloudflare DNS. See `AGENTS.md` for the full working rules and
+`docs/` for the expanded testing and boundary guides.
 
 CI runs a dedicated `format` job on same-repo pull requests: it runs
 `bun fmt`, commits any formatter fixes with `[skip ci]`, and dispatches a

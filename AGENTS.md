@@ -21,6 +21,7 @@ not introduce Node-only workflows or separate tooling binaries.
 | Preview production build | `bun run serve`                                    |
 | Tests                    | `bun test`                                         |
 | Browser audit            | `bun run audit` (`audit:a11y`, `audit:lighthouse`) |
+| Deploy to Cloudflare     | `bun run deploy` (`cf deploy --prebuilt`)          |
 | Type check               | `bun check`                                        |
 | Lint                     | `bun lint`                                         |
 | Format                   | `bun fmt` (`bun fmt --check` in CI)                |
@@ -202,20 +203,41 @@ framework, state manager, or ORM.
   `prefers-reduced-motion`; images carry `width`/`height` and meaningful
   `alt` text.
 - **Template installer**: `scripts/install.ts` is the guided bootstrapper
-  (`curl -fsSL .../master/scripts/install.ts | bun run -` or
+  (`curl -fsSL https://template.acw.rest/install.ts | bun run -` or
   `bun scripts/install.ts`): asks for a project name, copies the template
   from the local checkout or GitHub tarball (excluding `.git`, `node_modules`,
-  `dist`, env secrets, audit results, and the installer itself), renames the
-  package/app metadata, writes `.env` with a generated `SESSION_SECRET`, and
-  optionally runs `bun install` and the initial git commit. It is excluded
-  from generated projects; `scripts/install.test.ts` pins its helpers.
+  `dist`, `.cloudflare`, env secrets, audit results, and the installer
+  itself), renames the package/app/Worker metadata, writes `.env` with a
+  generated `SESSION_SECRET`, and optionally runs `bun install` and the
+  initial git commit. It is excluded from generated projects;
+  `scripts/install.test.ts` pins its helpers. The deployed template serves the
+  same script raw at `/install.ts` via `src/middleware.ts`.
+- **Cloudflare Workers + DNS**: `cloudflare.ts` declares the Worker
+  (`solid-fullstack-tanstack-template`, `entrypoint: 'src/worker.ts'`,
+  `compatibilityDate`, `domains: ['template.acw.rest']`, `SESSION_SECRET`
+  secret binding) for the Vite plugin and `cf deploy --prebuilt`. It is a
+  plain module (not `cloudflare.config.ts`) because
+  `@cloudflare/vite-plugin` cannot load `cloudflare.config.ts` under Bun yet.
+  `src/worker.ts` delegates to `virtual:solid-ssr-handler`;
+  `src/middleware.ts` serves `/install.ts` before the API handler so dev,
+  Node, and Worker all serve it identically. `vite.config.ts` registers
+  `@cloudflare/vite-plugin` only for `CLOUDFLARE_BUILD=1` (`bun run
+build:cloudflare`), so `bun run build` emits `.cloudflare/output/v1` Build
+  Output alongside the Node server in `dist/` (`build:node`). `bun run
+deploy` = build + `bunx --bun cf deploy --prebuilt --secrets-file
+.env.production.json` (the secret file is gitignored). Cloudflare Custom
+  Domains create the proxied DNS record and certificate automatically for
+  `domains` — do not hand-create a duplicate CNAME. Cloudflare DNS zone
+  `acw.rest` hosts `template.acw.rest`; the deploy script is Bun-only by
+  using `--prebuilt` (cf's own build path delegates to `node`, which this
+  environment blocks). `wrangler` is used for tail/inspection.
 - **Testing & audit gear**: `src/test/a11y.ts` is the component-level axe gate
   (`expectNoAxeViolations`, `axe-core` in jsdom). `scripts/audit.mjs` +
   `scripts/audit/{chrome,routes,server,axe,lighthouse}.mjs` are the browser
   audit: axe on every route, interactive states (sign-in/sign-out, signed-in
-  rename, 404), and API check, plus Lighthouse budgets; routes live in
-  `scripts/audit/routes.mjs`; the local Bun compression proxy fronts the
-  built `dist/server/node.js` server spawned with Bun. Reports land in
+  rename, 404), API and `/install.ts` checks, plus Lighthouse budgets; routes
+  live in `scripts/audit/routes.mjs`; the local Bun compression proxy fronts
+  the built `dist/server/node.js` server spawned with Bun. Reports land in
   gitignored `audit-results/`. `docs/testing.md` is the expanded manual;
   `docs/boundaries.md` is the boundary playbook.
 - **Nix dev shell**: `flake.nix` provides Bun, Chromium, NixOS-patched
@@ -402,7 +424,8 @@ that matter:
   `AUDIT_URL`, `AUDIT_ROUTES`, `AUDIT_PORT`, `AUDIT_DESKTOP`, and threshold
   env vars are documented in `docs/testing.md`. The sweep covers `/`,
   `/users`, `/users/1`, `/users/2`, `/users/3`; interactive checks cover
-  sign-in/sign-out, signed-in rename, `/nope` 404, and `/api/users`. Custom
+  sign-in/sign-out, signed-in rename, `/nope` 404, `/api/users`, and the
+  `/install.ts` installer route. Custom
   checks fail on missing title/description, wrong `lang`, not exactly one
   visible `h1`/`main`, images without alt, duplicate ids, runtime
   console/page errors, and horizontal overflow. **Keep every Lighthouse

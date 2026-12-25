@@ -284,6 +284,45 @@ export async function runAxeAudit({ baseUrl, routes }) {
       apiChecks.push(`/api/users check failed: ${error.message}`);
     }
     addCheck('api /api/users', apiChecks);
+
+    // Installer route: raw TypeScript served at /install.ts for the public
+    // curl | bun run - command.
+    const installChecks = [];
+    try {
+      const response = await context.request.get(
+        new URL('/install.ts', baseUrl).toString(),
+      );
+      if (response.status() !== 200) {
+        installChecks.push(
+          `/install.ts answered ${response.status()}, expected 200`,
+        );
+      }
+      const contentType = response.headers()['content-type'] ?? '';
+      if (!contentType.includes('text/plain')) {
+        installChecks.push(
+          `/install.ts content-type was "${contentType}", expected text/plain`,
+        );
+      }
+      const script = await response.text();
+      if (!script.startsWith('#!/usr/bin/env bun')) {
+        installChecks.push('/install.ts does not start with the bun shebang');
+      }
+      if (!script.includes('https://template.acw.rest/install.ts')) {
+        installChecks.push('/install.ts is missing the public install URL');
+      }
+      const headResponse = await context.request.fetch(
+        new URL('/install.ts', baseUrl).toString(),
+        { method: 'HEAD' },
+      );
+      if (headResponse.status() !== 200) {
+        installChecks.push(
+          `HEAD /install.ts answered ${headResponse.status()}, expected 200`,
+        );
+      }
+    } catch (error) {
+      installChecks.push(`/install.ts check failed: ${error.message}`);
+    }
+    addCheck('install script /install.ts', installChecks);
   } finally {
     await context.close();
     await browser.close();

@@ -1,15 +1,15 @@
 #!/usr/bin/env bun
 // Interactive installer for the Solid 2 + TanStack fullstack template.
 //
-//   curl -fsSL https://raw.githubusercontent.com/awfixer/template/master/scripts/install.ts | bun run -
+//   curl -fsSL https://template.acw.rest/install.ts | bun run -
 //
 // From a checkout of this template:
 //   bun scripts/install.ts
 //
 // The script asks for a project name, copies the template (excluding local
-// junk and this installer), renames the app metadata, writes `.env` with a
-// generated SESSION_SECRET, then optionally runs `bun install` and creates the
-// initial git commit.
+// junk and this installer), renames the app/Worker metadata, writes `.env`
+// with a generated SESSION_SECRET, then optionally runs `bun install` and
+// creates the initial git commit.
 import { randomBytes } from 'node:crypto';
 import { closeSync, existsSync, openSync } from 'node:fs';
 import {
@@ -43,6 +43,7 @@ const EXCLUDED_DIRS = new Set([
   '.git',
   'node_modules',
   'dist',
+  '.cloudflare',
   'audit-results',
   '.tanstack',
   '.direnv',
@@ -192,7 +193,7 @@ function printHelp(): void {
   console.log(`Create a new Solid 2 + TanStack fullstack project from the template.
 
 Usage:
-  curl -fsSL https://raw.githubusercontent.com/awfixer/template/master/scripts/install.ts | bun run -
+  curl -fsSL https://template.acw.rest/install.ts | bun run -
   bun scripts/install.ts
 
 Options:
@@ -355,9 +356,22 @@ export async function customizeProject(
 
   await rewriteTextFile(join(targetRoot, 'README.md'), (text) => {
     let next = text.replace(/^# .+$/m, `# ${projectName}`);
+    next = next.replace(/\n## Create a new project\n[\s\S]*?(?=\n## |$)/, '\n');
     next = next.replace(/\n## Template notes\n[\s\S]*?(?=\n## |$)/, '\n');
     return next;
   });
+
+  await rewriteTextFile(join(targetRoot, 'cloudflare.ts'), (text) =>
+    text
+      .replace(
+        /name: ['"]solid-fullstack-tanstack-template['"]/,
+        `name: '${projectName}'`,
+      )
+      .replace(
+        /domains: \[[^\]]*template\.acw\.rest[^\]]*\]/,
+        'domains: [], // add your Cloudflare Custom Domain(s) here',
+      ),
+  );
 
   await rewriteTextFile(join(targetRoot, 'flake.nix'), (text) =>
     text.replace(

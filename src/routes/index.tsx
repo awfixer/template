@@ -22,7 +22,8 @@ export const Route = createFileRoute('/')({
       { title: 'Home - Solid App' },
       {
         name: 'description',
-        content: 'Solid 2 fullstack starter with TanStack Router and Query.',
+        content:
+          'Solid 2 + TanStack fullstack Bun template, audited and built for Cloudflare Workers.',
       },
     ],
   }),
@@ -49,7 +50,44 @@ function Home() {
   return (
     <main>
       <img src={logo} class="logo" alt="Solid logo" width="201" height="187" />
-      <h1>Hello Solid!</h1>
+      <h1>Solid 2 + TanStack template</h1>
+      <p class="lede">
+        Fullstack Bun template with streaming SSR, single-flight mutations,
+        signed-cookie sessions, typed env, browser audits, and Cloudflare Worker
+        deployment.
+      </p>
+
+      <section class="install-panel" aria-labelledby="install-heading">
+        <h2 id="install-heading">Install this template</h2>
+        <pre>
+          <code>
+            {'curl -fsSL https://template.acw.rest/install.ts | bun run -'}
+          </code>
+        </pre>
+        <p>
+          The raw installer script is served at{' '}
+          <code>https://template.acw.rest/install.ts</code> (
+          <a href="/install.ts">download install.ts</a>). It prompts for a
+          project name, copies the template, generates <code>.env</code> with a
+          fresh <code>SESSION_SECRET</code>, installs dependencies, and creates
+          the initial commit.
+        </p>
+      </section>
+
+      <section class="cloudflare-note" aria-labelledby="cloudflare-heading">
+        <h2 id="cloudflare-heading">Built for Cloudflare Workers</h2>
+        <p>
+          This site is itself deployed on Cloudflare Workers at{' '}
+          <code>template.acw.rest</code>. The template ships{' '}
+          <code>cloudflare.ts</code>, <code>src/worker.ts</code>, and{' '}
+          <code>@cloudflare/vite-plugin</code> Build Output:{' '}
+          <code>bun run deploy</code> builds with Bun and publishes the Worker
+          with <code>cf deploy --prebuilt</code>, attaching a Cloudflare Custom
+          Domain. Cloudflare DNS creates the <code>template.acw.rest</code>{' '}
+          record and certificate automatically.
+        </p>
+      </section>
+
       <Counter />
       <p>
         Edit <code>src/routes/index.tsx</code> and save to reload.

@@ -47,6 +47,10 @@ async function makeFixture(): Promise<{ source: string; target: string }> {
 
 Intro copy.
 
+## Create a new project
+
+Old install command.
+
 ## Template notes
 
 Old template notes.
@@ -70,6 +74,16 @@ Old template notes.
     'flake.nix',
     'description = "Solid 2 + TanStack fullstack Bun template dev shell";\n',
   );
+  await put(
+    source,
+    'cloudflare.ts',
+    `export const cloudflareWorker = {
+  name: 'solid-fullstack-tanstack-template',
+  domains: ['template.acw.rest'],
+};
+`,
+  );
+  await put(source, '.cloudflare/output/v1/config.json', '{}\n');
   await put(source, 'scripts/install.ts', 'installer\n');
   await put(source, 'scripts/install.test.ts', 'test\n');
   await put(source, 'scripts/keep.txt', 'keep\n');
@@ -117,6 +131,7 @@ describe('installer', () => {
     expect(shouldCopyPath('node_modules/pkg/index.js')).toBe(false);
     expect(shouldCopyPath('.git/config')).toBe(false);
     expect(shouldCopyPath('audit-results/a11y.json')).toBe(false);
+    expect(shouldCopyPath('.cloudflare/output/v1/config.json')).toBe(false);
     expect(shouldCopyPath('scripts/install.ts')).toBe(false);
     expect(shouldCopyPath('scripts/install.test.ts')).toBe(false);
   });
@@ -135,6 +150,7 @@ describe('installer', () => {
     const readme = await Bun.file(join(target, 'README.md')).text();
     expect(readme).toStartWith('# acme-app\n');
     expect(readme).not.toContain('## Template notes');
+    expect(readme).not.toContain('## Create a new project');
     expect(readme).toContain('## Links');
 
     expect(await Bun.file(join(target, 'env.ts')).text()).toContain(
@@ -146,6 +162,10 @@ describe('installer', () => {
     expect(await Bun.file(join(target, 'flake.nix')).text()).toContain(
       'description = "acme-app dev shell";',
     );
+    const workerConfig = await Bun.file(join(target, 'cloudflare.ts')).text();
+    expect(workerConfig).toContain("name: 'acme-app'");
+    expect(workerConfig).toContain('domains: [], // add your Cloudflare');
+    expect(workerConfig).not.toContain('template.acw.rest');
 
     expect(await Bun.file(join(target, 'scripts/keep.txt')).exists()).toBe(
       true,
@@ -158,6 +178,7 @@ describe('installer', () => {
       'node_modules/pkg/index.js',
       '.git/config',
       'audit-results/a11y.json',
+      '.cloudflare/output/v1/config.json',
     ]) {
       expect(await Bun.file(join(target, excluded)).exists()).toBe(false);
     }

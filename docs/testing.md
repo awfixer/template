@@ -30,8 +30,8 @@ with LCP ≤ 1.5s, TBT ≤ 300ms, CLS ≤ 0.01. The mobile floor matches the
 fullstack acwrest budget because a hydrated router + Query runtime carries
 more JS than the static fofoods site (which holds 0.90). Zero axe violations or
 custom check failures are allowed. The current suite passes 17 tests across 3
-files, 8 axe page/state checks + API check, 5 mobile Lighthouse runs, and 1
-desktop Lighthouse run.
+files, 8 axe page/state checks + API/install route checks, 5 mobile Lighthouse
+runs, and 1 desktop Lighthouse run.
 
 ## The TDD loop, adapted to this repo
 
@@ -127,10 +127,11 @@ raw Bun commands, use `bunx --bun` only for uninstalled tools, and never run
   stub `fetch`.
 - **Template tooling tests**: `scripts/install.test.ts` tests the installer
   against a temp fixture — project-name validation/slug suggestions, CLI flag
-  parsing, copy exclusions (`.git`, `node_modules`, `.env*` except
-  `.env.example`, audit results, the installer itself), metadata/README/env
-  rewriting, `.env` secret generation, and target-directory availability. If
-  you change the installer or the files it rewrites, extend this suite.
+  parsing, copy exclusions (`.git`, `node_modules`, `.cloudflare`, `.env*`
+  except `.env.example`, audit results, the installer itself),
+  metadata/README/env/`cloudflare.ts` rewriting, `.env` secret
+  generation, and target-directory availability. If you change the installer
+  or the files it rewrites, extend this suite.
 
 ## Recipes by layer
 
@@ -208,8 +209,9 @@ metadata, and performance; a component fixture cannot replace it.
   Interactive states: **signed in** (home sign-in mutation updates the session
   UI via single-flight, then axe), **signed-in rename** (sign in, navigate
   client-side through `/users` to `/users/1`, rename and assert the heading
-  updates, then axe), **`/nope` 404** (real 404 status + page checks), and the
-  **`/api/users` API check** (200, JSON content type, 3 users). Writes
+  updates, then axe), **`/nope` 404** (real 404 status + page checks),
+  **`/api/users`** (200, JSON content type, 3 users), and **`/install.ts`**
+  (200, text/plain, Bun shebang, public template URL, HEAD works). Writes
   `audit-results/a11y.json`.
 - **Lighthouse (`scripts/audit/lighthouse.mjs`)**: uses system Chromium via
   `chrome-launcher` and `lighthouse`. Budgets: mobile performance ≥ 0.75

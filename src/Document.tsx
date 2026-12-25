@@ -16,7 +16,7 @@ export default function Document(props: ParentProps) {
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <meta
           name="description"
-          content="A Solid 2 + TanStack fullstack starter with Bun tooling, typed env, sessions, and browser audits."
+          content="Solid 2 + TanStack fullstack Bun template, audited and built for Cloudflare Workers."
         />
         <link rel="icon" href="/favicon.ico" />
         <title>Solid App</title>
