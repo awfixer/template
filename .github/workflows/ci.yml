@@ -126,7 +126,12 @@ jobs:
 
       - name: Install Chrome
         id: setup-chrome
-        uses: browser-actions/setup-chrome@v1
+        uses: browser-actions/setup-chrome@v2
+        with:
+          # Pin to stable Chrome for Testing. The default `latest` channel
+          # downloads a raw Chromium snapshot, which can ship tracing/trace
+          # regressions that break Lighthouse's first run.
+          chrome-version: stable
 
       - name: Build
         run: bun run build
