@@ -29,7 +29,7 @@ TBT ≤ 1.5s, CLS ≤ 0.01; desktop performance (`/` by default) requires ≥ 0.
 with LCP ≤ 1.5s, TBT ≤ 300ms, CLS ≤ 0.01. The mobile floor matches the
 fullstack acwrest budget because a hydrated router + Query runtime carries
 more JS than the static fofoods site (which holds 0.90). Zero axe violations or
-custom check failures are allowed. The current suite passes 11 tests across 2
+custom check failures are allowed. The current suite passes 17 tests across 3
 files, 8 axe page/state checks + API check, 5 mobile Lighthouse runs, and 1
 desktop Lighthouse run.
 
@@ -125,6 +125,12 @@ raw Bun commands, use `bunx --bun` only for uninstalled tools, and never run
   check, test the exported `GET`/`POST` handler directly with a `Request`,
   asserting status, JSON shape, and failure modes. No network in unit tests —
   stub `fetch`.
+- **Template tooling tests**: `scripts/install.test.ts` tests the installer
+  against a temp fixture — project-name validation/slug suggestions, CLI flag
+  parsing, copy exclusions (`.git`, `node_modules`, `.env*` except
+  `.env.example`, audit results, the installer itself), metadata/README/env
+  rewriting, `.env` secret generation, and target-directory availability. If
+  you change the installer or the files it rewrites, extend this suite.
 
 ## Recipes by layer
 

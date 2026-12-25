@@ -14,6 +14,23 @@ set `ssr: false` in `vite.config.ts` for a static shell + API server: pages
 render on the client while server functions, single-flight, sessions, and API
 routes keep working. Same template, one boolean.
 
+## Create a new project
+
+Run the installer from any directory (no checkout required):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/awfixer/template/master/scripts/install.ts | bun run -
+```
+
+It prompts for a project name, copies the template to `./<name>` (renaming the
+package, titles, and env defaults), writes `.env` with a generated
+`SESSION_SECRET`, then offers to run `bun install` and create the initial git
+commit. Non-interactive options: `--name <name>`, `--dir <path>`, `--yes`,
+`--skip-install`, `--skip-git`, `--source <dir>`, and `--help`. From a
+checkout, run `bun scripts/install.ts`. The installer excludes local junk
+(`.git`, `node_modules`, `dist`, `.env*` except `.env.example`, audit
+results) and removes itself from the generated project.
+
 ## Stack
 
 - **Solid 2** (`solid-js` 2.x + `@solidjs/web`) and `@solidjs/vite-plugin`
@@ -194,13 +211,14 @@ logo spin and link transitions respect `prefers-reduced-motion`.
 
 ## Testing and audits
 
-- `bun test` runs 11 tests across 2 files with `bun:test` in jsdom (no
+- `bun test` runs 17 tests across 3 files with `bun:test` in jsdom (no
   Vitest/Jest/TypeScript/ESLint/Prettier packages): the Counter component with
-  Solid diagnostics rerun budgets, and the session boundary suite against the
-  real `@solidjs/web` request/response runtime (cookie attributes, round-trip,
+  Solid diagnostics rerun budgets, the session boundary suite against the real
+  `@solidjs/web` request/response runtime (cookie attributes, round-trip,
   tamper/expiry, rotation, clearing, missing-secret failure, outside-scope
-  errors). `test-preload.ts` compiles Solid TSX through `@solidjs/compiler`
-  and maps `virtual:solid-env/server` to a live `process.env` proxy.
+  errors), and the template installer's validation/copy/env tests.
+  `test-preload.ts` compiles Solid TSX through `@solidjs/compiler` and maps
+  `virtual:solid-env/server` to a live `process.env` proxy.
 - `bun run audit` builds and runs `scripts/audit.mjs`: axe-core via Playwright
   against the built server behind a Bun compression proxy on every route
   (`/`, `/users`, `/users/1`, `/users/2`, `/users/3`) plus interactive states

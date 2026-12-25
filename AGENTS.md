@@ -201,6 +201,14 @@ framework, state manager, or ORM.
   one-off colors, no webfonts, no icon libraries). Respect
   `prefers-reduced-motion`; images carry `width`/`height` and meaningful
   `alt` text.
+- **Template installer**: `scripts/install.ts` is the guided bootstrapper
+  (`curl -fsSL .../master/scripts/install.ts | bun run -` or
+  `bun scripts/install.ts`): asks for a project name, copies the template
+  from the local checkout or GitHub tarball (excluding `.git`, `node_modules`,
+  `dist`, env secrets, audit results, and the installer itself), renames the
+  package/app metadata, writes `.env` with a generated `SESSION_SECRET`, and
+  optionally runs `bun install` and the initial git commit. It is excluded
+  from generated projects; `scripts/install.test.ts` pins its helpers.
 - **Testing & audit gear**: `src/test/a11y.ts` is the component-level axe gate
   (`expectNoAxeViolations`, `axe-core` in jsdom). `scripts/audit.mjs` +
   `scripts/audit/{chrome,routes,server,axe,lighthouse}.mjs` are the browser
@@ -376,7 +384,9 @@ that matter:
   and diagnostics rerun budget; `src/server/session.test.ts` pins cookie
   attributes, round-trip reads, tamper/expiry rejection, rotation, clearing,
   missing-secret failure, and outside-request-scope errors against the real
-  server runtime. Add focused tests for new route loaders, server functions,
+  server runtime; `scripts/install.test.ts` pins installer name validation,
+  argument parsing, copy exclusions, metadata/env rewriting, and target
+  availability. Add focused tests for new route loaders, server functions,
   API routes, or boundary contracts.
 - Work test-first: reproduce every bug with a failing test before fixing it
   (the test stays as the regression guard); add the test for a new behavior
