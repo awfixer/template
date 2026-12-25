@@ -266,6 +266,12 @@ installer/scaffolding command is intentionally not included yet. See
 `AGENTS.md` for the full working rules and `docs/` for the expanded testing
 and boundary guides.
 
+CI runs a dedicated `format` job on same-repo pull requests: it runs
+`bun fmt`, commits any formatter fixes with `[skip ci]`, and dispatches a
+fresh run on the PR branch so the formatted tree is checked. Fork PRs stay
+read-only and are check-only. Pushes and PRs run tests, typecheck, lint,
+format check, and build.
+
 ## Links
 
 - [Solid](https://www.solidjs.com/)
