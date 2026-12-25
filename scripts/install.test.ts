@@ -165,6 +165,7 @@ describe('installer', () => {
     const workerConfig = await Bun.file(join(target, 'cloudflare.ts')).text();
     expect(workerConfig).toContain("name: 'acme-app'");
     expect(workerConfig).toContain('domains: [], // add your Cloudflare');
+    expect(workerConfig).not.toContain('here,');
     expect(workerConfig).not.toContain('template.acw.rest');
 
     expect(await Bun.file(join(target, 'scripts/keep.txt')).exists()).toBe(

@@ -368,7 +368,7 @@ export async function customizeProject(
         `name: '${projectName}'`,
       )
       .replace(
-        /domains: \[[^\]]*template\.acw\.rest[^\]]*\]/,
+        /domains: \[[^\]]*template\.acw\.rest[^\]]*\],?/,
         'domains: [], // add your Cloudflare Custom Domain(s) here',
       ),
   );
