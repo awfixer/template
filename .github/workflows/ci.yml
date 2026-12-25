@@ -17,6 +17,11 @@ jobs:
   # Same-repo PR branches get formatted and committed back so bots (Renovate,
   # Dependabot) and contributors cannot fail the PR just on formatter drift.
   # Fork PRs stay read-only and are checked by the `check` job instead.
+  #
+  # GitHub holds follow-up `pull_request` runs created by GITHUB_TOKEN pushes
+  # for approval, so the format commit carries `[skip ci]` and this job
+  # dispatches a fresh run on the PR branch so its checks attach to the new
+  # head commit.
   format:
     name: Format PR branch
     if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
@@ -24,6 +29,9 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: write
+      actions: write
+    outputs:
+      pushed: ${{ steps.commit.outputs.pushed }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -38,29 +46,34 @@ jobs:
         run: bun fmt --no-script
 
       - name: Commit formatted files
+        id: commit
         env:
           HEAD_REF: ${{ github.head_ref }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           if [ -z "$(git status --porcelain)" ]; then
             echo "Already formatted."
+            echo "pushed=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
-          git commit -m "chore: format with bun fmt"
+          git commit -m "chore: format with bun fmt [skip ci]"
           git push origin "HEAD:${HEAD_REF}"
+          echo "pushed=true" >> "$GITHUB_OUTPUT"
+          gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref "$HEAD_REF"
 
   check:
     needs: format
-    if: ${{ !cancelled() && (needs.format.result == 'success' || needs.format.result == 'skipped') }}
+    if: ${{ !cancelled() && needs.format.result != 'failure' && needs.format.result != 'cancelled' && needs.format.outputs.pushed != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
-          # Same-repo PRs check out the branch head (including the format
-          # commit above); forks and pushes use the default ref.
+          # Same-repo PRs check out the branch head; forks and pushes use the
+          # default ref (forks: the PR merge ref).
           ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref || github.ref }}
 
       - uses: oven-sh/setup-bun@v2
