@@ -1,3 +1,6 @@
+> [!NOTE]
+> hello, acw here. want to inform you that i am going to keep working on this as much as i can remember to. it will get dep bumps and i will perfect various aspects of it. open an issue if you want to add something, only i can open PRs.
+
 # Solid 2 fullstack + TanStack template
 
 A Solid 2 fullstack starter with [TanStack Router](https://tanstack.com/router)
