@@ -1,0 +1,12 @@
+[run]
+bun = true
+
+[fmt]
+singleQuote = true
+ignorePatterns = ["**/*.gen.*", "dist", "solid-env.d.ts"]
+
+[lint]
+ignorePatterns = ["**/*.gen.*", "dist", "solid-env.d.ts"]
+
+[test]
+preload = ["./test-preload.ts"]

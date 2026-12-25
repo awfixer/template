@@ -1,0 +1,41 @@
+dist
+.wrangler
+.tanstack
+.output
+.vercel
+.netlify
+.vinxi
+app.config.timestamp_*.js
+
+# Environment
+.env
+.env.*
+!.env.example
+
+# dependencies
+/node_modules
+
+# Nix / direnv
+.direnv
+result
+result-*
+
+# IDEs and editors
+/.idea
+.project
+.classpath
+*.launch
+.settings/
+
+# Audit output
+audit-results/
+
+# Playwright MCP scratch
+.playwright-mcp
+
+# Temp
+gitignore
+
+# System Files
+.DS_Store
+Thumbs.db

@@ -1,0 +1,46 @@
+{
+  "name": "solid-fullstack-tanstack-template",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Solid 2 + TanStack fullstack Bun template with accessibility and Lighthouse audits.",
+  "type": "module",
+  "packageManager": "bun@1.5.0",
+  "scripts": {
+    "dev": "bunx --bun vite",
+    "build": "bunx --bun vite build",
+    "start": "bun dist/server/node.js",
+    "serve": "bunx --bun vite preview",
+    "test": "bun test",
+    "audit": "bun run build && bun scripts/audit.mjs",
+    "audit:a11y": "bun run build && bun scripts/audit.mjs --only=a11y",
+    "audit:lighthouse": "bun run build && bun scripts/audit.mjs --only=lighthouse",
+    "check": "bun check --no-script",
+    "lint": "bun lint --no-script",
+    "fmt": "bun fmt --no-script"
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "@solidjs/compiler": "^2.0.0",
+    "@solidjs/diagnostics": "^2.0.1",
+    "@solidjs/start-devtools": "^1.0.0-next.4",
+    "@solidjs/testing-library": "^1.0.0-rc.2",
+    "@solidjs/vite-plugin": "^3.0.0",
+    "@tanstack/router-plugin": "1.169.0",
+    "@types/bun": "^1.5.0",
+    "axe-core": "4.14.1",
+    "chrome-launcher": "1.2.3",
+    "filesystem-routing": "0.5.0",
+    "jsdom": "^31.0.0",
+    "lighthouse": "13.9.1",
+    "playwright-core": "1.66.1",
+    "vite": "^8.3.8"
+  },
+  "dependencies": {
+    "@remix-run/cookie": "^1.0.2",
+    "@solidjs/web": "^2.0.1",
+    "@tanstack/solid-query": "^6.0.0-rc.6",
+    "@tanstack/solid-router": "^2.0.0-rc.11",
+    "solid-js": "^2.0.1",
+    "valibot": "^1.4.2"
+  }
+}
