@@ -38,7 +38,29 @@ const DESKTOP_VITALS = {
   tbtMs: Number(process.env.AUDIT_DESKTOP_TBT_MS || 300),
 };
 
-async function runOne(url, { chrome, formFactor }) {
+/**
+ * Returns why a Lighthouse report is unusable (a runtime error or missing
+ * Core Web Vitals metric), or `null` when it has everything the audit needs.
+ * Transient DevTools trace failures can drop every timing metric while leaving
+ * accessibility/SEO intact; the caller retries once before treating that as a
+ * real failure.
+ */
+export function incompleteReportReason(lhr) {
+  if (lhr.runtimeError?.message) {
+    return `runtime error: ${lhr.runtimeError.message}`;
+  }
+  const metric = (id) => lhr.audits?.[id]?.numericValue ?? null;
+  if (
+    metric('largest-contentful-paint') == null ||
+    metric('total-blocking-time') == null ||
+    metric('cumulative-layout-shift') == null
+  ) {
+    return 'LCP/TBT/CLS metric missing from the Lighthouse report';
+  }
+  return null;
+}
+
+async function runLighthouseOnce(url, { chrome, formFactor }) {
   const options = {
     port: chrome.port,
     output: 'json',
@@ -104,7 +126,31 @@ async function runOne(url, { chrome, formFactor }) {
           path: item.node?.path,
         }))
       : [];
-  return { url, scores, metrics, failedAudits, layoutShifts };
+  const erroredAudits = Object.values(lhr.audits)
+    .filter((audit) => audit.errorMessage)
+    .map((audit) => ({ id: audit.id, errorMessage: audit.errorMessage }));
+  return {
+    url,
+    scores,
+    metrics,
+    failedAudits,
+    layoutShifts,
+    runtimeError: lhr.runtimeError?.message ?? null,
+    erroredAudits,
+    incompleteReason: incompleteReportReason(lhr),
+  };
+}
+
+const MAX_ATTEMPTS = 2;
+
+async function runOne(url, options) {
+  for (let attempt = 1; ; attempt++) {
+    const result = await runLighthouseOnce(url, options);
+    if (!result.incompleteReason || attempt >= MAX_ATTEMPTS) return result;
+    console.error(
+      `  RETRY lighthouse ${options.formFactor} ${url} — ${result.incompleteReason} (attempt ${attempt}/${MAX_ATTEMPTS})`,
+    );
+  }
 }
 
 function evaluate(result, thresholds, vitals) {
@@ -172,6 +218,12 @@ async function runSuite({
     );
     if (!routePassed) {
       for (const failure of failures) console.error(`    ${failure}`);
+      if (result.runtimeError) {
+        console.error(`    runtime error: ${result.runtimeError}`);
+      }
+      for (const audit of result.erroredAudits.slice(0, 8)) {
+        console.error(`    errored audit ${audit.id}: ${audit.errorMessage}`);
+      }
       for (const audit of result.failedAudits.slice(0, 8)) {
         console.error(
           `    audit ${audit.id}: ${audit.title} ${audit.displayValue}`,
