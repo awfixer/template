@@ -206,12 +206,12 @@ metadata, and performance; a component fixture cannot replace it.
   plus custom checks (non-empty title and meta description, `<html lang="en">`,
   exactly one visible `<h1>` and `<main>`, every `<img>` has `alt`, no
   duplicate ids, no runtime console/page errors, and no horizontal overflow).
-  Interactive states: **signed in** (home sign-in mutation updates the session
-  UI via single-flight, then axe), **signed-in rename** (sign in, navigate
-  client-side through `/users` to `/users/1`, rename and assert the heading
-  updates, then axe), **`/nope` 404** (real 404 status + page checks),
-  **`/api/users`** (200, JSON content type, 3 users), and **`/install.ts`**
-  (200, text/plain, Bun shebang, public template URL, HEAD works). Writes
+  Interactive states: **signed in** (sign-in mutation on `/users` updates the
+  session UI via single-flight, then axe), **signed-in rename** (sign in on
+  `/users`, open `/users/1`, rename and assert the heading updates, then
+  axe), **`/nope` 404** (real 404 status + page checks), **`/api/users`**
+  (200, JSON content type, 3 users), and **`/install.ts`** (200, text/plain,
+  Bun shebang, public template URL, HEAD works). Writes
   `audit-results/a11y.json`.
 - **Lighthouse (`scripts/audit/lighthouse.mjs`)**: uses system Chromium via
   `chrome-launcher` and `lighthouse`. Budgets: mobile performance ≥ 0.75

@@ -182,8 +182,8 @@ of stopping at the router's `ErrorComponent`.
 
 | Route         | Source                                        | What it is                                                   |
 | ------------- | --------------------------------------------- | ------------------------------------------------------------ |
-| `/`           | `src/routes/index.tsx`                        | Home: logo, counter, session sign-in/sign-out form.          |
-| `/users`      | `src/routes/users.tsx`                        | Layout with the user directory nav and a `<Loading>` outlet. |
+| `/`           | `src/routes/index.tsx`                        | Typographic poster: `template`, serif caption, install link.  |
+| `/users`      | `src/routes/users.tsx`                        | Session sign-in/out, user directory nav, `<Loading>` outlet. |
 | `/users/$id`  | `src/routes/users.$id.tsx`                    | User detail and the signed-in rename mutation.               |
 | anything else | `src/routes/__root.tsx` (`notFoundComponent`) | 404 boundary.                                                |
 | `/api/users`  | `src/api/users.ts`                            | API route (`GET`) mounted under `/api`.                      |
@@ -211,10 +211,20 @@ of stopping at the router's `ErrorComponent`.
 ### Document, CSS, assets
 
 `src/Document.tsx` is the HTML shell: it inlines `src/App.css` via `?raw`
-into `<head>` (no render-blocking stylesheet request), renders the default
-meta description, and mounts `<HydrationScript />`. All styles live in
-`src/App.css` with no webfonts, icon libraries, or animation libraries; the
-logo spin and link transitions respect `prefers-reduced-motion`.
+into `<head>` (no render-blocking stylesheet request), renders the dark
+`color-scheme`/`theme-color`, the default meta description, and mounts
+`<HydrationScript />`. All styles live in `src/App.css` with no webfonts,
+icon libraries, or animation libraries.
+
+The visual language follows the acw design contract: pure black canvas and
+white ink, system monospace chrome/display type next to Times-style serif
+reading prose, hairline rules, zero-radius rectangles, a CSS-only rotating
+tick dial on the home poster, no site nav, and no colorful accents, gradients,
+shadows, or glass cards. The home page is intentionally short: giant
+`template` display type, the caption, and the `/install.ts` / Cloudflare
+footer rail. Motion (the dial spin and control transitions) is disabled under
+`prefers-reduced-motion`; contrast tokens strengthen under
+`prefers-contrast: more`.
 
 ## Testing and audits
 

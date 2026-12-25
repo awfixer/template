@@ -14,9 +14,11 @@ export default function Document(props: ParentProps) {
       <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta name="color-scheme" content="dark" />
+        <meta name="theme-color" content="#000000" />
         <meta
           name="description"
-          content="Solid 2 + TanStack fullstack Bun template, audited and built for Cloudflare Workers."
+          content="A heavily opinionated website template built to allow design innovation in an environment made for AI model usage and optimized for NixOS."
         />
         <link rel="icon" href="/favicon.ico" />
         <title>Solid App</title>

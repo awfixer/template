@@ -165,9 +165,11 @@ export async function runAxeAudit({ baseUrl, routes }) {
     }
 
     // Interactive behaviours the static route sweep cannot see: the session
-    // sign-in/sign-out mutation on `/` and the rename mutation on `/users/1`
-    // (both ride the single-flight response; no client invalidation call).
-    await page.goto(new URL('/', baseUrl).toString(), { waitUntil: 'load' });
+    // sign-in/sign-out mutation and the rename mutation on `/users/1` (both
+    // ride the single-flight response; no client invalidation call).
+    await page.goto(new URL('/users', baseUrl).toString(), {
+      waitUntil: 'load',
+    });
     await settle();
 
     runtimeErrors.length = 0;
@@ -201,19 +203,16 @@ export async function runAxeAudit({ baseUrl, routes }) {
     const renameChecks = [];
     let renameAudited = false;
     try {
-      // Sign in on `/`, then navigate to the user detail via in-app links.
-      await page.goto(new URL('/', baseUrl).toString(), { waitUntil: 'load' });
+      // Sign in on `/users`, then open the user detail via the user link.
+      await page.goto(new URL('/users', baseUrl).toString(), {
+        waitUntil: 'load',
+      });
       await settle();
       await page.getByLabel('Sign in as').selectOption('1');
       await page.getByRole('button', { name: 'Sign in' }).click();
       await page
         .getByText('Signed in as Ada Lovelace.')
         .waitFor({ state: 'visible', timeout: 5000 });
-      await page.getByRole('link', { name: 'Users' }).click();
-      await page.waitForURL((url) => url.pathname === '/users', {
-        timeout: 5000,
-      });
-      await settle();
       await page.getByRole('link', { name: 'Ada Lovelace' }).click();
       await page.waitForURL((url) => url.pathname === '/users/1', {
         timeout: 5000,

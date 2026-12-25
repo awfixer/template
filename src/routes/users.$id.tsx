@@ -47,10 +47,7 @@ function UserPage() {
       <p>{user.data.title}</p>
       {/* The server checks the session — hiding the form when signed out is
           just honest UI (see src/lib/users.ts). */}
-      <Show
-        when={me.data}
-        fallback={<p>Sign in on the home page to rename users.</p>}
-      >
+      <Show when={me.data} fallback={<p>Sign in above to rename users.</p>}>
         <form
           onSubmit={(event) => {
             event.preventDefault();
