@@ -12,16 +12,21 @@ Every layer below is executable and must stay green. Lower layers are fast;
 the browser audit is slow and thorough. Run the cheapest layer that can catch
 your change, and the full battery before you claim done.
 
-| Layer                  | Catches                                                    | Command                                 | Speed    |
-| ---------------------- | ---------------------------------------------------------- | --------------------------------------- | -------- |
-| Typecheck              | wrong shapes, missing exports, broken virtual module types | `bun run check`                         | seconds  |
-| Lint                   | style drift, obvious footguns                              | `bun run lint`                          | seconds  |
-| Unit / component tests | DOM behaviour, reactive budgets, session boundary          | `bun test`                              | seconds  |
-| A11y fixtures          | component-level axe violations                             | inside `bun test` (`src/test/a11y.ts`)  | in tests |
-| Format                 | formatting drift                                           | `bun run fmt` (`bun fmt --check` in CI) | seconds  |
-| Browser audit (a11y)   | real contrast, focus, ids, head/meta, overflow, 404s       | `bun run audit:a11y`                    | ~30 s    |
-| Browser audit (full)   | the above + Lighthouse scores and Web Vitals on every page | `bun run audit`                         | ~1–2 min |
-| Report freshness       | read `audit-results/a11y.json`, `lighthouse.json`          | written by the audit                    | —        |
+| Layer                  | Catches                                                                                       | Command                                 | Speed    |
+| ---------------------- | --------------------------------------------------------------------------------------------- | --------------------------------------- | -------- |
+| Typecheck              | wrong shapes, missing exports, broken virtual module types                                    | `bun run check`                         | seconds  |
+| Lint                   | style drift, obvious footguns                                                                 | `bun run lint`                          | seconds  |
+| Unit / component tests | DOM behaviour, reactive budgets, session boundary                                             | `bun test`                              | seconds  |
+| A11y fixtures          | component-level axe violations                                                                | inside `bun test` (`src/test/a11y.ts`)  | in tests |
+| Format                 | formatting drift                                                                              | `bun run fmt` (`bun fmt --check` in CI) | seconds  |
+| Browser audit (a11y)   | real contrast, focus, ids, head/meta, overflow, 404s, mobile, keyboard, no-JS, links, headers | `bun run audit:a11y`                    | ~45 s    |
+| Browser audit (full)   | the above + Lighthouse scores and Web Vitals on every page                                    | `bun run audit`                         | ~1–2 min |
+| Bundle budget          | client JS/CSS/asset overruns + secret leaks in the client bundle                              | `bun run budget` (after build)          | ~1 s     |
+| Report freshness       | read `audit-results/a11y.json`, `lighthouse.json`, `budget.json`                              | written by the audit/budget             | —        |
+
+CI (`.github/workflows/ci.yml`) runs all of these on every PR: the `check` job
+runs tests/check/lint/fmt/build, and the `audit` job installs Chrome and runs
+`scripts/audit.mjs` + `scripts/budget.mjs` (uploading `audit-results/`).
 
 The audit floor is part of the spec: **accessibility, best-practices, and SEO
 must be 1.0 (100)**; mobile performance defaults to ≥ 0.75 with LCP ≤ 2.5s,
@@ -29,9 +34,11 @@ TBT ≤ 1.5s, CLS ≤ 0.01; desktop performance (`/` by default) requires ≥ 0.
 with LCP ≤ 1.5s, TBT ≤ 300ms, CLS ≤ 0.01. The mobile floor matches the
 fullstack acwrest budget because a hydrated router + Query runtime carries
 more JS than the static fofoods site (which holds 0.90). Zero axe violations or
-custom check failures are allowed. The current suite passes 11 tests across 2
-files, 8 axe page/state checks + API check, 5 mobile Lighthouse runs, and 1
-desktop Lighthouse run.
+custom check failures are allowed. The current suite passes 45 tests across 8
+files, 19 axe page/state checks (5 desktop routes + 5 mobile routes, signed-in,
+renamed, 404, API, install, keyboard focus, no-JS, links/robots, security
+headers), 5 mobile Lighthouse runs, and 1 desktop Lighthouse run; `bun run
+budget` gates client bytes and scans for secret leaks.
 
 ## The TDD loop, adapted to this repo
 
@@ -125,6 +132,22 @@ raw Bun commands, use `bunx --bun` only for uninstalled tools, and never run
   check, test the exported `GET`/`POST` handler directly with a `Request`,
   asserting status, JSON shape, and failure modes. No network in unit tests —
   stub `fetch`.
+- **Single-flight contract tests**: `src/lib/flight.test.ts` pins the client
+  report encoder (inventory, active recipes only, non-ASCII escaping, 4KB
+  whole-report drop, untouched non-flight requests), server plan hardening
+  (malformed/null/partial reports, empty declarations, scoped skip, recipe
+  shape filtering), `serverQueryFn`, and per-client gate isolation.
+- **API/validation/data/env tests**: `src/api/users.test.ts` (JSON shape,
+  content type, fresh copies), `src/lib/validation.test.ts` (rename schema
+  trim/bounds/non-Latin), `src/server/db.test.ts` (store seam contract),
+  `env.test.ts` (SESSION_SECRET bounds, app-name default).
+- **Template tooling tests**: `scripts/install.test.ts` tests the installer
+  against a temp fixture — project-name validation/slug suggestions, CLI flag
+  parsing, copy exclusions (`.git`, `node_modules`, `.cloudflare`, `.env*`
+  except `.env.example`, audit results, the installer itself),
+  metadata/README/env/`cloudflare.ts` rewriting, `.env` secret
+  generation, and target-directory availability. If you change the installer
+  or the files it rewrites, extend this suite.
 
 ## Recipes by layer
 
@@ -197,13 +220,20 @@ metadata, and performance; a component fixture cannot replace it.
 - **Accessibility (`scripts/audit/axe.mjs`)**: axe with `wcag2a`, `wcag2aa`,
   `wcag21a`, `wcag21aa`, `wcag22aa`, and `best-practice` tags on every route,
   plus custom checks (non-empty title and meta description, `<html lang="en">`,
-  exactly one visible `<h1>` and `<main>`, every `<img>` has `alt`, no
-  duplicate ids, no runtime console/page errors, and no horizontal overflow).
-  Interactive states: **signed in** (home sign-in mutation updates the session
-  UI via single-flight, then axe), **signed-in rename** (sign in, navigate
-  client-side through `/users` to `/users/1`, rename and assert the heading
-  updates, then axe), **`/nope` 404** (real 404 status + page checks), and the
-  **`/api/users` API check** (200, JSON content type, 3 users). Writes
+  responsive viewport meta, exactly one visible `<h1>` and `<main>`, every
+  `<img>` has `alt`, no duplicate ids, no runtime console/page errors, and no
+  horizontal overflow). A 375×667 touch-enabled mobile pass audits every route
+  again (motion enabled, target size, overflow). A keyboard pass tabs through
+  every route and requires `:focus-visible` plus a visible focus indicator. A
+  no-JS pass asserts SSR `h1`/`main`/text render with JavaScript disabled.
+  Internal links are crawled same-origin and `/robots.txt` must return 200.
+  Security headers are pinned on `/`, `/api/users`, and `/install.ts`.
+  Interactive states: **signed in** (sign-in mutation on `/users` updates the
+  session UI via single-flight, then axe), **signed-in rename** (sign in on
+  `/users`, open `/users/1`, rename and assert the heading updates, then
+  axe), **`/nope` 404** (real 404 status + page checks), **`/api/users`**
+  (200, JSON content type, 3 users), and **`/install.ts`** (200, text/plain,
+  Bun shebang, public template URL, HEAD works). Writes
   `audit-results/a11y.json`.
 - **Lighthouse (`scripts/audit/lighthouse.mjs`)**: uses system Chromium via
   `chrome-launcher` and `lighthouse`. Budgets: mobile performance ≥ 0.75

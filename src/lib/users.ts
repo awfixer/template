@@ -6,10 +6,12 @@
 // and are called through useMutation's `mutate` — the typical TanStack
 // shape. (The plain fullstack template shows the alternative: FormData
 // signatures + form `action` posts for no-JS progressive enhancement.)
+import * as v from 'valibot';
 import { reload } from '@solidjs/web';
 import { GET } from '@solidjs/web/server-functions';
 
 import { findUser, listUsers, updateUser } from '../server/db';
+import { RenameUserSchema } from './validation';
 import { clearSession, getSession, setSession } from '../server/session';
 
 // Reads are marked GET: without it, every server-function call is a POST,
@@ -47,7 +49,9 @@ export const getCurrentUser = GET(async () => {
 // ship everything they produce.
 export async function login(id: string) {
   'use server';
-  if (!findUser(id)) throw new Error(`No user "${id}"`);
+  if (typeof id !== 'string' || !findUser(id)) {
+    throw new Error('That account does not exist.');
+  }
   await setSession({ userId: id });
   return reload({ revalidate: 'current-user' });
 }
@@ -63,6 +67,14 @@ export async function renameUser(input: { id: string; name: string }) {
   // Server-side authorization off the session — the UI hiding the form is
   // cosmetic; this check is the real gate.
   if (!(await getSession())?.userId) throw new Error('Sign in to rename users');
-  updateUser(input.id, { name: input.name });
+  // Validate at the trust edge: the client type is erased at runtime and the
+  // request is client-controlled, so the server re-parses the payload.
+  const parsed = v.safeParse(RenameUserSchema, input);
+  if (!parsed.success) {
+    throw new Error(
+      parsed.issues[0]?.message ?? 'Check the name and try again.',
+    );
+  }
+  updateUser(parsed.output.id, { name: parsed.output.name });
   return reload({ revalidate: 'users' });
 }

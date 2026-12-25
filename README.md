@@ -14,6 +14,26 @@ set `ssr: false` in `vite.config.ts` for a static shell + API server: pages
 render on the client while server functions, single-flight, sessions, and API
 routes keep working. Same template, one boolean.
 
+## Create a new project
+
+Run the installer from any directory (no checkout required):
+
+```bash
+curl -fsSL https://template.acw.rest/install.ts | bun run -
+```
+
+The template site is deployed as a Cloudflare Worker at
+[template.acw.rest](https://template.acw.rest/), and its installer script is
+served at [`/install.ts`](https://template.acw.rest/install.ts). It prompts
+for a project name, copies the template to `./<name>` (renaming the package,
+titles, env defaults, and Cloudflare Worker name), writes `.env` with a
+generated `SESSION_SECRET`, then offers to run `bun install` and create the
+initial git commit. Non-interactive options: `--name <name>`, `--dir <path>`,
+`--yes`, `--skip-install`, `--skip-git`, `--source <dir>`, and `--help`. From
+a checkout, run `bun scripts/install.ts`. The installer excludes local junk
+(`.git`, `node_modules`, `dist`, `.cloudflare`, `.env*` except
+`.env.example`, audit results) and removes itself from the generated project.
+
 ## Stack
 
 - **Solid 2** (`solid-js` 2.x + `@solidjs/web`) and `@solidjs/vite-plugin`
@@ -30,6 +50,9 @@ routes keep working. Same template, one boolean.
 - **axe-core + Playwright + Lighthouse** behind `bun run audit` against the
   system Chromium, with a local Bun compression proxy fronting the built
   server.
+- **Cloudflare Workers** deployment via `@cloudflare/vite-plugin` Build
+  Output, a typed `cloudflare.ts` Worker config, and `cf deploy --prebuilt`;
+  Custom Domains let Cloudflare manage DNS records and certificates.
 - **Nix flake + direnv** supplying Bun, Chromium, and NixOS-patched Playwright
   browsers.
 
@@ -47,18 +70,20 @@ shell (`.envrc` loads `.env` and `.env.local`, then `use flake`).
 
 ## Commands
 
-| Task                     | Command                                            |
-| ------------------------ | -------------------------------------------------- |
-| Install                  | `bun install`                                      |
-| Dev server               | `bun run dev`                                      |
-| Production build         | `bun run build`                                    |
-| Run production server    | `bun run start` (`PORT` / `HOST`)                  |
-| Preview production build | `bun run serve`                                    |
-| Tests                    | `bun test`                                         |
-| Type check               | `bun check`                                        |
-| Lint                     | `bun lint`                                         |
-| Format                   | `bun fmt` (`bun fmt --check` in CI)                |
-| Browser audit            | `bun run audit` (`audit:a11y`, `audit:lighthouse`) |
+| Task                        | Command                                            |
+| --------------------------- | -------------------------------------------------- |
+| Install                     | `bun install`                                      |
+| Dev server                  | `bun run dev`                                      |
+| Production build            | `bun run build`                                    |
+| Run production server       | `bun run start` (`PORT` / `HOST`)                  |
+| Preview production build    | `bun run serve`                                    |
+| Tests                       | `bun test`                                         |
+| Type check                  | `bun check`                                        |
+| Lint                        | `bun lint`                                         |
+| Format                      | `bun fmt` (`bun fmt --check` in CI)                |
+| Browser audit               | `bun run audit` (`audit:a11y`, `audit:lighthouse`) |
+| Bundle budget + secret scan | `bun run budget` (after build)                     |
+| Deploy to Cloudflare        | `bun run deploy` (`cf deploy --prebuilt`)          |
 
 No `typescript`, `tsc`, `oxlint`, `eslint`, `eslint-plugin-solid`, `prettier`,
 `oxfmt`, `vitest`, or `jest` dependency exists; `bunfig.toml` owns formatter,
@@ -158,8 +183,8 @@ of stopping at the router's `ErrorComponent`.
 
 | Route         | Source                                        | What it is                                                   |
 | ------------- | --------------------------------------------- | ------------------------------------------------------------ |
-| `/`           | `src/routes/index.tsx`                        | Home: logo, counter, session sign-in/sign-out form.          |
-| `/users`      | `src/routes/users.tsx`                        | Layout with the user directory nav and a `<Loading>` outlet. |
+| `/`           | `src/routes/index.tsx`                        | Typographic poster: `template`, serif caption, install link. |
+| `/users`      | `src/routes/users.tsx`                        | Session sign-in/out, user directory nav, `<Loading>` outlet. |
 | `/users/$id`  | `src/routes/users.$id.tsx`                    | User detail and the signed-in rename mutation.               |
 | anything else | `src/routes/__root.tsx` (`notFoundComponent`) | 404 boundary.                                                |
 | `/api/users`  | `src/api/users.ts`                            | API route (`GET`) mounted under `/api`.                      |
@@ -187,25 +212,49 @@ of stopping at the router's `ErrorComponent`.
 ### Document, CSS, assets
 
 `src/Document.tsx` is the HTML shell: it inlines `src/App.css` via `?raw`
-into `<head>` (no render-blocking stylesheet request), renders the default
-meta description, and mounts `<HydrationScript />`. All styles live in
-`src/App.css` with no webfonts, icon libraries, or animation libraries; the
-logo spin and link transitions respect `prefers-reduced-motion`.
+into `<head>` (no render-blocking stylesheet request), renders the dark
+`color-scheme`/`theme-color`, the default meta description, and mounts
+`<HydrationScript />`. All styles live in `src/App.css` with no webfonts,
+icon libraries, or animation libraries.
+
+The visual language follows the acw design contract: pure black canvas and
+white ink, system monospace chrome/display type next to Times-style serif
+reading prose, hairline rules, zero-radius rectangles, a CSS-only rotating
+tick dial on the home poster, no site nav, and no colorful accents, gradients,
+shadows, or glass cards. The home page is intentionally short: giant
+`template` display type, the caption, and the `/install.ts` / Cloudflare
+footer rail. Motion (the dial spin and control transitions) is disabled under
+`prefers-reduced-motion`; contrast tokens strengthen under
+`prefers-contrast: more`.
 
 ## Testing and audits
 
-- `bun test` runs 11 tests across 2 files with `bun:test` in jsdom (no
+- `bun test` runs 45 tests across 8 files with `bun:test` in jsdom (no
   Vitest/Jest/TypeScript/ESLint/Prettier packages): the Counter component with
-  Solid diagnostics rerun budgets, and the session boundary suite against the
-  real `@solidjs/web` request/response runtime (cookie attributes, round-trip,
-  tamper/expiry, rotation, clearing, missing-secret failure, outside-scope
-  errors). `test-preload.ts` compiles Solid TSX through `@solidjs/compiler`
-  and maps `virtual:solid-env/server` to a live `process.env` proxy.
+  Solid diagnostics rerun budgets; the single-flight contract suite
+  (`src/lib/flight.test.ts` — report encoding, 4KB cap, malformed headers,
+  scoped skip/recipes, per-client gate); the session boundary suite against the
+  real `@solidjs/web` request/response runtime (including an independent
+  `node:crypto` HMAC verification of the cookie bytes); the `/api/users`
+  handler contract; the valibot rename schema; the in-memory store contract;
+  the env schema; and the template installer's validation/copy/env tests.
+  `test-preload.ts` compiles Solid TSX through `@solidjs/compiler`, maps
+  `virtual:solid-env/server` to a live `process.env` proxy, and stubs the
+  `server-only` marker for server-side tests.
 - `bun run audit` builds and runs `scripts/audit.mjs`: axe-core via Playwright
   against the built server behind a Bun compression proxy on every route
-  (`/`, `/users`, `/users/1`, `/users/2`, `/users/3`) plus interactive states
-  (sign-in/sign-out, signed-in rename, `/nope` 404, `/api/users` JSON check)
+  (`/`, `/users`, `/users/1`, `/users/2`, `/users/3`) and every interactive
+  state (sign-in/sign-out, signed-in rename, `/nope` 404, `/api/users` JSON
+  check, `/install.ts`), a 375px mobile pass with touch/target-size rules,
+  keyboard-only focus traversal, no-JS SSR rendering, internal link +
+  `/robots.txt` checks, security-header checks on HTML/API/install responses,
   and Lighthouse budgets.
+- `bun run budget` reads `dist/client` and fails on client JS/CSS/asset budget
+  overruns and on any `SESSION_SECRET` value or `virtual:solid-env/server`
+  reference leaking into the client bundle.
+- `src/middleware.ts` adds baseline security headers (CSP, HSTS,
+  `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`,
+  `Permissions-Policy`, COOP) to every response; the audit pins them.
 - **Lighthouse budgets**: accessibility, best-practices, and SEO must be 1.0
   (100); mobile performance floor is 0.75 (`AUDIT_PERF_MIN`) with LCP ≤ 2.5s,
   TBT ≤ 1.5s, CLS ≤ 0.01; desktop runs `/` by default with performance ≥ 0.95,
@@ -215,7 +264,20 @@ logo spin and link transitions respect `prefers-reduced-motion`.
 - `docs/testing.md` is the full guide: TDD loop, test recipes, audit tunables,
   and performance rules. `docs/boundaries.md` is the boundary contract
   playbook. `AGENTS.md` is the agent memo.
-- Reports land in gitignored `audit-results/{a11y,lighthouse}.json`.
+- Reports land in gitignored `audit-results/{a11y,lighthouse,budget}.json`. CI runs tests, check, lint, fmt, build, the browser audit, and the budget on every PR (`.github/workflows/ci.yml`).
+
+### Agent skills
+
+`.agents/skills/` ships the template's project-local skill library (65 skills,
+discovered automatically by OpenCode and other agents): design, design-system,
+design-review, animation, animation-review, accessibility, performance, SEO,
+security, forms, data, testing, solid, bun, quality-gate, deploy, copy,
+research, browser tooling, and more. It was assembled from the global skill
+collection and the website environments, renamed to plain descriptive IDs, and
+adapted to this template. See `.agents/skills/README.md` for the task index,
+rename map, and what was intentionally left out. Skills are excluded from
+`bun fmt`/`bun lint` via `bunfig.toml`; the installer copies them into every
+generated project.
 
 ### Framework docs to read before UI or reactive work
 
@@ -236,10 +298,55 @@ runs `use flake`, and adds `node_modules/.bin` to `PATH`. `flake.lock` pins
 nixpkgs. Targets `x86_64-linux` and `aarch64-linux`; no Node.js toolchain is
 included — this template is Bun-only.
 
-## Deployment
+## Deployment (Cloudflare Workers + DNS)
 
-The built server entry exposes one adapter-agnostic web `Request -> Response`
-handler in two forms:
+This template is optimized for **Cloudflare Workers**. `cloudflare.ts`
+declares the Worker (`name`, `compatibilityDate`, `entrypoint: 'src/worker.ts'`,
+bindings such as `SESSION_SECRET`, and `domains`). It lives in a plain module
+because `@cloudflare/vite-plugin` cannot load `cloudflare.config.ts` under Bun
+yet; `vite.config.ts` passes it to the plugin. `bun run build` emits Cloudflare
+Build Output to `.cloudflare/output/v1` (`build:cloudflare`) alongside the Node
+build at `dist/` (`build:node`).
+
+```bash
+# One-time: authenticate the Cloudflare CLI (or set CLOUDFLARE_API_TOKEN)
+cf auth login
+
+# Production secrets (gitignored; cf uploads SESSION_SECRET from this file)
+cat > .env.production.json <<'EOF'
+{ "SESSION_SECRET": "replace-with-openssl-rand-base64-32" }
+EOF
+
+bun run deploy
+```
+
+`bun run deploy` runs the Bun build and then
+`bunx --bun cf deploy --prebuilt --secrets-file .env.production.json`. Using
+`--prebuilt` avoids `cf` delegating its build to `node`, keeping the workflow
+Bun-only; `cf` reads the Worker config recorded in Build Output and uploads
+the Worker, assets, and secrets.
+
+**Cloudflare DNS / Custom Domain:** set `domains` in `cloudflare.ts` (the
+template defaults to `['template.acw.rest']`; the installer rewrites it to
+`[]`). On deploy,
+Cloudflare attaches the Worker as a Custom Domain, creates the proxied DNS
+record in the zone, and issues the certificate automatically — do not create a
+manual CNAME for the same hostname. The zone (`acw.rest`) must be active in
+the same Cloudflare account. Use `domains: []` for no custom domain (set
+`workersDev: true` if you want a `*.workers.dev` URL). To inspect the deployed
+Worker and logs with Wrangler:
+
+```bash
+bunx wrangler tail solid-fullstack-tanstack-template
+cf dns records list --zone acw.rest --name template.acw.rest
+```
+
+The Worker serves the same app as the Node fallback: `src/middleware.ts`
+handles `/install.ts`, and `src/worker.ts` delegates everything else to
+`virtual:solid-ssr-handler` (streaming SSR, server functions, sessions, API
+routes, and static assets).
+
+The Node server remains available for local/alternative hosts:
 
 ```js
 import app, { handleRequest } from './dist/server/server.js';
@@ -248,23 +355,21 @@ const response = await handleRequest(request);
 const sameResponse = await app.fetch(request);
 ```
 
-The default `{ fetch(request) }` export follows the Fetchable convention used
-by deployment integrations. `dist/server/node.js`, emitted by
-`start: { nodeServer: true }`, is the Node HTTP-server version of the same
-contract (or run it with `bun run start`): static `dist/client` (hashed assets
-immutable), everything else through `handleRequest` with the raw Node request
-as `nativeEvent`; it also exports `listener`, `createListener`, and `serve` for
-composing with an existing server. Platform recipes (Node, Nitro, Cloudflare
-Workers, Netlify) from the Solid fullstack template apply here as well (keep
-`setup` in the `start` block; non-Node recipes drop `node`).
+`dist/server/node.js`, emitted by `start: { nodeServer: true }`, is the Node
+HTTP-server version of the same contract (run it with `bun run start`): static
+`dist/client` (hashed assets immutable), everything else through
+`handleRequest` with the raw Node request as `nativeEvent`; it also exports
+`listener`, `createListener`, and `serve` for composing with an existing
+server.
 
 ## Template notes
 
-This repo is a GitHub template: rename the package, update `env.ts` /
-`.env.example`, and start replacing example users, sessions, and routes. An
-installer/scaffolding command is intentionally not included yet. See
-`AGENTS.md` for the full working rules and `docs/` for the expanded testing
-and boundary guides.
+This repo is a GitHub template: run the installer above (or rename the
+package, update `env.ts` / `.env.example` and `cloudflare.ts`, and
+start replacing example users, sessions, and routes). The template demo is
+deployed at [template.acw.rest](https://template.acw.rest/) on Cloudflare
+Workers with Cloudflare DNS. See `AGENTS.md` for the full working rules and
+`docs/` for the expanded testing and boundary guides.
 
 CI runs a dedicated `format` job on same-repo pull requests: it runs
 `bun fmt`, commits any formatter fixes with `[skip ci]`, and dispatches a

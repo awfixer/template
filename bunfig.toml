@@ -3,10 +3,10 @@ bun = true
 
 [fmt]
 singleQuote = true
-ignorePatterns = ["**/*.gen.*", "dist", "solid-env.d.ts"]
+ignorePatterns = ["**/*.gen.*", "dist", "solid-env.d.ts", ".agents"]
 
 [lint]
-ignorePatterns = ["**/*.gen.*", "dist", "solid-env.d.ts"]
+ignorePatterns = ["**/*.gen.*", "dist", "solid-env.d.ts", ".agents"]
 
 [test]
 preload = ["./test-preload.ts"]
