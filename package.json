@@ -33,7 +33,7 @@
     "@tanstack/router-plugin": "1.170.3",
     "@types/bun": "^1.5.0",
     "axe-core": "4.14.1",
-    "cf": "1.2.0",
+    "cf": "1.4.0",
     "chrome-launcher": "1.2.3",
     "filesystem-routing": "0.5.0",
     "jsdom": "^31.0.0",
