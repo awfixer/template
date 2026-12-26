@@ -21,10 +21,10 @@ research, and agent workflow — without depending on one machine's global setup
 - Fix references between skills when renaming; don't leave dangling links or
   references to tooling that isn't installed.
 - Keep binary assets lean. The two large source asset libraries were left out:
-  `design/assets` (~38 MB stock photo/scene library used by its photo dealer)
-  and `logo/assets` (~14 MB logo catalog). Everything text/scripts-based is
-  included; restore those from `~/.agents/skills/<origin>` if a project needs
-  them.
+  `design/assets` (~38 MB starter, system CSS/JS, layout/components and photo/icon
+  libraries that the design kit requires) and `logo/assets` (~14 MB logo catalog).
+  Everything text/scripts-based is included; restore those from
+  `~/.agents/skills/<origin>` before using the corresponding kit.
 - When adding a skill, prefer editing an existing one when the trigger overlaps;
   a duplicated playbook confuses discovery. Update this README's map.
 
@@ -43,7 +43,8 @@ research, and agent workflow — without depending on one machine's global setup
 | Solid 2 / TanStack / single-flight patterns | `solid`                                                                                                  |
 | Bun commands and environment rules          | `bun`                                                                                                    |
 | Deploy to Cloudflare                        | `deploy`                                                                                                 |
-| Visual direction / build a site             | `design`, `design-system`, `design-direction`, `landing-page`                                            |
+| One-page marketing / landing site        | `design` (single page only), `landing-page`                                                              |
+| Visual direction / multi-page or app UI  | `design-system`, `design-direction`, `design-review`                                                     |
 | Style directions (opt-in)                   | `minimalist`, `high-end`, `brutalist`, `bold`                                                            |
 | Remove AI-default design                    | `design-review`, `restraint`, `interface-feel`                                                           |
 | Animation / motion review                   | `animation`, `animation-review`, `animation-vocabulary`, `interface-design`                              |
@@ -64,7 +65,7 @@ Copied from `~/.agents/skills` unless noted:
 
 | Source                                                                                   | Now                                                                                                                          | Notes                                                                                     |
 | ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `design-taste-frontend`                                                                  | `design`                                                                                                                     | Claude Stop-hook frontmatter removed; `node` invocations → `bun`; 38 MB `assets/` omitted |
+| `design-taste-frontend`                                                                  | `design`                                                                                                                     | scoped to single-page landing/marketing sites (not app UI or multi-route products); Claude Stop-hook frontmatter removed; `node` invocations → `bun`; 38 MB `assets/` omitted |
 | `avoid-ai-design`                                                                        | `design-review`                                                                                                              | docs images/README omitted; references + `scripts/detect.mjs` kept                        |
 | `frontend-design` (socket-marketing)                                                     | `design-direction`                                                                                                           |                                                                                           |
 | `stitch-design-taste`                                                                    | `design-system`                                                                                                              | source authored DESIGN.md; combined with new design-system instructions + references      |

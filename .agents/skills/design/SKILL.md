@@ -1,6 +1,6 @@
 ---
 name: design
-description: 'Anti-slop frontend design skill for professional company, product, and landing websites: one system, one section per screen, real photographs and product UI, a hero entrance and one or two dealt moments, quiet micro-interactions, shader effects only where the subject is technical, plus a finish gate in a real browser. Use when building, designing, redesigning, restyling, polishing, or reviewing a site, or when a page looks generic, templated, or "AI-made".'
+description: 'Anti-slop frontend design skill for a single-page company, product, or landing website: one system, one section per screen, real photographs and product UI, a hero entrance and one or two dealt moments, quiet micro-interactions, shader effects only where the subject is technical, plus a finish gate in a real browser. Use when building, redesigning, or polishing a one-page marketing or landing site (or the single marketing route of a framework project), or when that page looks generic, templated, or "AI-made". Not for app UI, dashboards, auth, settings, CRUD, or multi-route products — use design-system and design-direction for those.'
 ---
 
 # tasteskill 2.5
@@ -10,10 +10,34 @@ every screen, and looks made for this client, not from a template and not like a
 figma.com and x.ai are the bar (in words: `layout-v4.md` section 1).
 
 `<skill>` is this folder. It needs Bun 1.5+ (or Node 22+) and Chrome, Edge or Chromium (ffmpeg optional).
+The kit's `assets/` folder (starter, layout, system CSS, components, photo library) is not bundled in
+this template's copy; restore it from `~/.agents/skills/design-taste-frontend/assets` (or the skill's
+source) before using the kit.
+
+## When this skill applies
+
+This kit builds **one marketing or landing page**: a single route (usually `/`) whose job is to
+present a company, product, place, or launch and end in one action. Its house rules, section plans,
+checkers, and finish gate all assume that shape.
+
+- **Use it** for a one-page company, product, shop, cafe, hotel, studio, SaaS, AI, developer-tool, or
+  game site — built as static HTML or as the single marketing route inside an existing framework
+  project.
+- **Do not use it** for app UI, dashboards, settings, auth, CRUD, admin screens, or a multi-route
+  product. Use `design-system` (DESIGN.md + tokens), `design-direction` (visual direction),
+  `design-review` (de-slop an existing UI), `interface-feel` (interaction polish), and
+  `accessibility` instead. The kit's copy references and `copy-lint.mjs` may still be borrowed for
+  their copy rules.
+- **An existing project design system wins.** When the project already has a `DESIGN.md`, tokens, a
+  component library, or its own CSS (as this template does in `src/App.css`), those are the contract.
+  Do not copy `system.css` over them or replace their palette, type, or radii with the kit's deal.
+  Apply the house rules as defaults for the page the kit builds and adapt the markup and classes to
+  the project's system.
 
 ## House rules
 
-These nine win over everything else in this skill.
+These nine are the defaults for the page this kit builds and win over the rest of this skill; where
+the project's own `DESIGN.md`, tokens, or components conflict, the project wins.
 
 1. **No caption or description under any image, render or visual.** Licence credits go in one
    footer line.
@@ -142,10 +166,13 @@ Read `copy.md`, `copy-voice.md`, `system.md`, `layout-v4.md` and `sections.md` i
 ## 4. The run
 
 0. **The stack.** An empty folder builds a static page: copy `<skill>/assets` into `assets` and
-   start from `assets/starter.html`. An existing project builds in its own stack, its components
-   taking the starter's markup and classes, with the kit copied into its public folder
-   (`public/assets`) and loaded from there as plain files. A brief that asks for Next.js builds a
-   static export (`output: 'export'`), checked on its built page (`--root out`).
+   start from `assets/starter.html`. A framework project builds in its own stack and keeps its own
+   design system and CSS: the kit owns the one marketing route, not the app. Its components take
+   the starter's markup and classes adapted to the project's tokens and component conventions, and
+   only the kit files the page actually loads go in the public folder (`public/assets`). Do not
+   turn a server-rendered or multi-route app into a static export to satisfy this kit; check the
+   route the kit owns at its real URL (`--start http://localhost:5173/`) or its built page, and
+   leave the other routes on the project's own design system and tests.
 
 1. **Read the brief.** Write down the kind (section 1), what is sold, who buys it, the one main
    action (the transaction: Book a room, Order a cake, Start a free trial; a place with neither:
@@ -157,8 +184,9 @@ Read `copy.md`, `copy-voice.md`, `system.md`, `layout-v4.md` and `sections.md` i
    ```
 
    A framework build names its dev server's URL (`--start http://localhost:5173/`) or its built page
-   (`--start dist/index.html --root dist`; a Next.js export: `out`) in place of `index.html`, and
-   rebuilds before every gate run.
+   (`--start dist/index.html --root dist`) in place of `index.html`, and rebuilds before every gate
+   run. The gate tracks **one page or route** per build: in a multi-route app, arm only the marketing
+   route the kit owns (or run the gate per page), never the whole product.
 
 2. **Write all the copy first,** with the copy layer (`copy-voice.md`: the fact sheet, the voice
    card on the plan, the page's shape, the device budget; a register from `copy-registers.md`, the
